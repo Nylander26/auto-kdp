@@ -26,6 +26,13 @@ pnpm assemble
 
 Salida en `output/books/{id}/kdp/`. Ajustes en `config.yaml` (seudónimo, tamaño, papel, umbrales del validador, precios, presupuesto).
 
+Márgenes del arte: `book.margin_in` (0,5") en exterior/superior/inferior y
+`book.gutter_margin_in` (0,75") en el lado del lomo. KDP solo exige 0,375" de
+margen interior hasta 150 páginas, pero en la copia impresa el arte a 0,5" del
+lomo se metía en la curva de encuadernación y quedaba cortado/difícil de
+colorear; con 0,75" el área segura en 8.5x11 es 7,25" × 10" y el dibujo se
+desplaza hacia el centro/exterior de la página.
+
 ## Antes de publicar
 
 - Revisar cada página del PDF: la IA todavía se equivoca con manos, patas y texto escondido.

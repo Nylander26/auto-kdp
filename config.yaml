@@ -14,7 +14,8 @@ book:
   pages: 30                     # ilustraciones por libro (override con --pages)
   single_sided: true            # reverso en blanco tras cada ilustración
   belongs_to_page: true         # página "This Book Belongs To" (solo kids)
-  margin_in: 0.5
+  margin_in: 0.5                # margen exterior/superior/inferior del arte
+  gutter_margin_in: 0.75        # margen del lado del lomo: en la copia impresa el arte a 0.5" se metía en la encuadernación
 
 validator:
   max_regenerations: 2          # tope duro de regeneraciones por página

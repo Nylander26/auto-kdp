@@ -12,6 +12,13 @@ describe("bold-easy audience", () => {
     expect(p).not.toMatch(/intricate/);
   });
 
+  it("page prompt keeps the motif away from the edges, extra on the spine side", () => {
+    const p = buildPagePrompt("a wreath with a bow", "cozy", "bold-easy");
+    expect(p).toMatch(/generous white margin/);
+    expect(p).toMatch(/left side, where the book spine/);
+    expect(p).not.toMatch(/fills most of the page/);
+  });
+
   it("adults stays intricate", () => {
     expect(buildPagePrompt("s", "g", "adults")).toMatch(/intricate/);
   });

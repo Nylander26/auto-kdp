@@ -48,6 +48,31 @@ export function minGutterIn(pages: number): number {
   return 0.875;
 }
 
+export interface ArtSafeArea {
+  x: number;      // left edge of the safe area (inches from trim left)
+  y: number;      // top edge of the safe area (inches from trim top)
+  width: number;  // usable width for artwork
+  height: number; // usable height for artwork
+}
+
+/**
+ * Safe area for one illustration on a recto page (spine/gutter on the left).
+ * Illustrations always land on rectos with a blank verso (single-sided), so
+ * the gutter is always the left edge. The gutter margin is deliberately
+ * larger than the other margins: KDP's minimum inside margin is only
+ * 0.375" for books up to 150 pages, but a printed proof showed artwork at
+ * 0.5" from the spine disappearing into the binding curve, hard to color
+ * and visually cut. Default gutter is 0.75"; outer/top/bottom stay 0.5".
+ */
+export function artSafeArea(page: Size, marginIn: number, gutterMarginIn: number): ArtSafeArea {
+  return {
+    x: gutterMarginIn,
+    y: marginIn,
+    width: page.width - gutterMarginIn - marginIn,
+    height: page.height - 2 * marginIn,
+  };
+}
+
 /** KDP needs an even page count of at least MIN_PAGES. */
 export function padPageCount(pages: number): number {
   const even = pages % 2 === 0 ? pages : pages + 1;

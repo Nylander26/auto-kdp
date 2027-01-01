@@ -5,11 +5,15 @@
  * white page canvas of the interior trim size.
  */
 import sharp from "sharp";
-import { inToPx, type Size } from "../lib/kdp-specs.js";
+import { artSafeArea, inToPx, type Size } from "../lib/kdp-specs.js";
 
 export interface PrintPageOptions {
   page: Size;        // interior page size in inches (incl. bleed when enabled)
-  marginIn: number;  // white margin around the artwork
+  marginIn: number;  // white margin on outer/top/bottom edges
+  // White margin on the spine (gutter) side. Illustrations sit on rectos, so
+  // the gutter is the left edge. Larger than marginIn: at 0.5" the artwork
+  // sank into the binding curve in a printed proof. Default 0.75".
+  gutterMarginIn?: number;
   threshold?: number; // 0-255, pixels darker than this become black
   maxFrameCoverage?: number; // crop a drawn page frame first, so it is salvaged instead of regenerated
 }
@@ -17,8 +21,9 @@ export interface PrintPageOptions {
 export async function toPrintPage(input: Buffer, opts: PrintPageOptions): Promise<Buffer> {
   const pageW = inToPx(opts.page.width);
   const pageH = inToPx(opts.page.height);
-  const boxW = pageW - 2 * inToPx(opts.marginIn);
-  const boxH = pageH - 2 * inToPx(opts.marginIn);
+  const safe = artSafeArea(opts.page, opts.marginIn, opts.gutterMarginIn ?? 0.75);
+  const boxW = inToPx(safe.width);
+  const boxH = inToPx(safe.height);
 
   const source = opts.maxFrameCoverage === undefined ? input : await cropFrame(input, opts.maxFrameCoverage);
   const art = await sharp(source)
@@ -30,8 +35,10 @@ export async function toPrintPage(input: Buffer, opts: PrintPageOptions): Promis
     .png()
     .toBuffer({ resolveWithObject: true });
 
-  const left = Math.round((pageW - art.info.width) / 2);
-  const top = Math.round((pageH - art.info.height) / 2);
+  // Center inside the safe area, not the page: the extra gutter margin
+  // shifts the artwork away from the spine toward the page center/outside.
+  const left = inToPx(safe.x) + Math.round((boxW - art.info.width) / 2);
+  const top = inToPx(safe.y) + Math.round((boxH - art.info.height) / 2);
 
   return sharp({ create: { width: pageW, height: pageH, channels: 3, background: "#ffffff" } })
     .composite([{ input: art.data, left, top }])

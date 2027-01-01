@@ -45,6 +45,41 @@ describe("line-art post-processing", () => {
   });
 });
 
+describe("gutter margin", () => {
+  it("keeps artwork 0.75in from the spine and 0.5in from the outer edge", async () => {
+    // Wide motif: width is the limiting dimension, so it fills the safe width.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000">
+      <rect width="1600" height="1000" fill="#ffffff"/>
+      <rect x="10" y="10" width="1580" height="980" fill="none" stroke="#000" stroke-width="20"/>
+    </svg>`;
+    const raw = await sharp(Buffer.from(svg)).png().toBuffer();
+    const print = await toPrintPage(raw, {
+      page: { width: 8.5, height: 11 },
+      marginIn: 0.5,
+      gutterMarginIn: 0.75,
+    });
+    const { data, info } = await sharp(print).grayscale().raw().toBuffer({ resolveWithObject: true });
+    let x0 = info.width, x1 = -1, y0 = info.height, y1 = -1;
+    for (let y = 0; y < info.height; y++) {
+      for (let x = 0; x < info.width; x++) {
+        if ((data[(y * info.width + x) * info.channels] ?? 255) >= 128) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    const dpi = 300;
+    expect(x0 / dpi).toBeGreaterThanOrEqual(0.75 - 0.02); // gutter side
+    expect(x0 / dpi).toBeLessThan(0.85);
+    expect((info.width - 1 - x1) / dpi).toBeGreaterThanOrEqual(0.5 - 0.02); // outer edge
+    expect(y0 / dpi).toBeGreaterThanOrEqual(0.5 - 0.02);
+    expect((info.height - 1 - y1) / dpi).toBeGreaterThanOrEqual(0.5 - 0.02);
+    // Usable width shrinks from 7.5in (uniform 0.5") to 7.25in.
+    expect((x1 - x0 + 1) / dpi).toBeCloseTo(7.25, 1);
+  });
+});
+
 describe("interior sequence", () => {
   it("puts every illustration on a recto with a blank verso and pads to even >= 24", () => {
     const seq = buildInteriorSequence(["a", "b", "c"], { belongsTo: true, singleSided: true });

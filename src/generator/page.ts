@@ -32,6 +32,7 @@ export async function generatePage(book: BookMeta, plan: PagePlan, regen?: Regen
   const print = await toPrintPage(raw, {
     page: interiorPageSize(book.trim, book.bleed),
     marginIn: cfg.book.margin_in,
+    gutterMarginIn: cfg.book.gutter_margin_in,
     maxFrameCoverage: cfg.validator.max_frame_coverage,
   });
 

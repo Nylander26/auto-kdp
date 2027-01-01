@@ -26,7 +26,7 @@ export function buildPagePrompt(
       ? `\nFix these problems from the previous attempt:\n${improvementHints.map((h) => `- ${h}`).join("\n")}`
       : "";
   return `
-Black-and-white coloring book page. Portrait orientation, the illustration fills most of the page and ends openly on white, with every element whole — nothing cut off at the edges.
+Black-and-white coloring book page. Portrait orientation, the whole illustration sits inside a generous white margin on all four sides and ends openly on white, with every element whole — nothing cut off at the edges and nothing touching them. Leave extra breathing room on the left side, where the book spine will be: keep the main motif well away from the left edge so no part of it disappears into the binding.
 Subject: ${subject}.
 ${opts.character ? characterPromptBlock(opts.character) + "\n" : ""}Art direction (shared by every page of this book): ${styleGuide}.
 Line style: ${AUDIENCE_STYLE[audience]}.
