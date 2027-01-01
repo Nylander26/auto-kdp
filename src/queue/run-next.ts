@@ -1,8 +1,8 @@
 /**
  * Weekly generation runner (GitHub Action .github/workflows/generar-libro-semanal.yml).
  *
- * Picks the next book from queue/books.yaml, runs plan → generate → validate
- * (→ assemble when every page is approved), stages a review artifact and
+ * Picks the next book from queue/books.yaml, runs plan → generate → validate,
+ * replaces scenes that keep failing, assembles once every page is approved, stages a review artifact and
  * marks the queue entry generated. It NEVER uploads anything to KDP: Amazon
  * blocks AI agents and publishing stays manual after human review.
  *
@@ -45,6 +45,9 @@ interface RunSummary {
   pendingReview?: number;
   rejected?: number;
   missing?: number;
+  autoAccepted?: number;
+  replacedScenes?: number;
+  cover?: { score: number; notes: string[] };
   assembled: boolean;
   assembleError?: string;
   budget?: string;
@@ -84,16 +87,18 @@ function summaryMarkdown(s: RunSummary): string {
         `${s.rejected ?? 0} rechazadas · ${s.missing ?? 0} sin generar`
     );
   }
+  if (s.replacedScenes) lines.push(`- Escenas sustituidas por otra tras fallar la validación: ${s.replacedScenes}`);
+  if (s.cover) lines.push(`- Portada: ${s.cover.score.toFixed(1)}/10${s.cover.notes.length > 0 ? ` — ${s.cover.notes.join("; ")}` : ""}`);
   lines.push(
     s.assembled
       ? "- ✅ Ensamblado: `interior.pdf`, `cover.pdf` y `listing.json` están en el artefacto."
       : "- ⏸ Sin ensamblar: faltan páginas aprobadas (o falló el ensamblado). Revisa las dudosas antes de subir nada a KDP."
   );
-  if (s.assembleError) lines.push(`- Error de ensamblado: ${s.assembleError}`);
+  if (s.assembleError) lines.push(`- Motivo: ${s.assembleError}`);
   if (s.budget) lines.push(`- ${s.budget}`);
   if (s.error) lines.push(`- ❌ Error: ${s.error}`);
   if (s.doubtfulPages.length > 0) {
-    lines.push("", "## Páginas dudosas / no aprobadas", "");
+    lines.push("", "## Mira estas páginas primero", "");
     for (const p of s.doubtfulPages) {
       lines.push(
         `- \`${p.id}\` (pág. ${p.index}, ${p.status}${p.score !== undefined ? `, ${p.score.toFixed(1)}/10` : ""}): ${p.subject}` +
@@ -114,9 +119,16 @@ function summaryMarkdown(s: RunSummary): string {
       "",
       "## Siguiente paso (manual)",
       "",
-      "1. Descarga el artefacto de esta ejecución y revisa las páginas (anatomía, texto escondido, detalle fino, personaje consistente).",
-      "2. Si hay dudosas: descomprime `book/` en `output/books/<book-id>/` en local, `pnpm review --book <book-id>` y luego `pnpm assemble --book <book-id>`.",
-      "3. Sube `interior.pdf` + `cover.pdf` a KDP a mano siguiendo `listing.json` (declarar contenido generado por IA). La Action no sube nada a KDP.",
+      ...(s.assembled
+        ? [
+            "1. Descarga el artefacto y hojea `interior.pdf` y `cover.pdf` (anatomía, texto escondido, cortes, personaje consistente), empezando por las páginas listadas arriba si las hay.",
+            "2. Sube los dos PDF a KDP a mano siguiendo `listing.json` (declarar contenido generado por IA). La Action no sube nada a KDP.",
+          ]
+        : [
+            "1. Descarga el artefacto y copia `book/` a `output/books/<book-id>/` en local.",
+            "2. `pnpm generate`, `pnpm validate`, `pnpm review` y `pnpm assemble`, todos con `--book <book-id>`: solo rehacen lo que falta.",
+            "3. Sube `interior.pdf` + `cover.pdf` a KDP a mano siguiendo `listing.json` (declarar contenido generado por IA).",
+          ]),
       ""
     );
   }
@@ -230,8 +242,8 @@ async function main(): Promise<void> {
     // Dynamic imports: planner/generator/validator pull in env validation and
     // the Gemini client; selecting the next book must not require the key.
     const { planBook, printPlan } = await import("../planner/index.js");
-    const { generateBook } = await import("../generator/index.js");
-    const { validateBook } = await import("../validator/index.js");
+    const { completeBook } = await import("../validator/complete.js");
+    const { sendMessage } = await import("../lib/telegram.js");
     const { assembleBook } = await import("../assembler/index.js");
     const { currentPageBySlot, listPages, readBook } = await import("../lib/book-store.js");
     const { budgetReport } = await import("../lib/budget.js");
@@ -255,24 +267,31 @@ async function main(): Promise<void> {
     summary.plannedPages = book.pages.length;
     printPlan(book);
 
-    await generateBook(book.id);
-    const validation = await validateBook(book.id);
-    const generated = readBook(book.id); // cover is written to book.json during generation
+    const completion = await completeBook(book.id);
+    if (listPages(book.id).length === 0) {
+      // e.g. a retired model id or an API outage: leave the queue entry for next week.
+      throw new Error("No se generó ninguna página; la cola queda intacta. Mira el log (modelo retirado, clave o caída de la API).");
+    }
+    const generated = readBook(book.id); // cover and replaced scenes are written to book.json
 
     const slots = currentPageBySlot(listPages(book.id));
     const approved = [...slots.values()].filter((p) => p.status === "approved").length;
     summary.approved = approved;
-    summary.pendingReview = validation.pendingReview;
+    summary.pendingReview = [...slots.values()].filter((p) => p.status.startsWith("pending")).length;
+    summary.autoAccepted = completion.autoAccepted;
+    summary.replacedScenes = completion.replaced;
+    const check = generated.cover?.check;
+    if (check) summary.cover = { score: check.score, notes: [...check.blockers, ...check.concerns] };
     summary.rejected = [...slots.values()].filter((p) => p.status === "rejected").length;
     summary.missing = book.pages.length - slots.size;
     summary.doubtfulPages = [...slots.values()]
-      .filter((p) => p.status !== "approved")
+      .filter((p) => p.status !== "approved" || p.autoAccepted)
       .sort((a, b) => a.index - b.index)
       .map((p) => ({
         id: p.id,
         index: p.index,
         subject: p.subject,
-        status: p.status,
+        status: p.autoAccepted ? "aceptada con dudas" : p.status,
         ...(p.validation ? { score: p.validation.scores.overall } : {}),
         notes: p.validation ? [...p.validation.reasons.blockers, ...p.validation.reasons.concerns] : [],
       }));
@@ -285,8 +304,12 @@ async function main(): Promise<void> {
       } catch (err) {
         summary.assembleError = err instanceof Error ? err.message : String(err);
       }
+    } else if (completion.budgetStop) {
+      summary.assembleError = completion.budgetStop;
     } else if (!generated.cover) {
       summary.assembleError = "Falta la portada (la generación de portada falló); regenera con pnpm generate --regen-cover.";
+    } else {
+      summary.assembleError = `${book.pages.length - approved} páginas siguen sin aprobar tras agotar los reintentos y las escenas de repuesto.`;
     }
 
     stageBook(staging, book.id);
@@ -302,8 +325,13 @@ async function main(): Promise<void> {
     setOutput("book_id", book.id);
     setOutput("assembled", String(summary.assembled));
 
-    if (summary.assembleError && approved === book.pages.length) {
-      // Book exists and queue is marked, but the package failed: go red so
+    await sendMessage(
+      `${summary.assembled ? "📦" : "⏸"} ${generated.title}\n${approved}/${book.pages.length} páginas · ${completion.autoAccepted} para mirar primero\n` +
+        (summary.assembleError ?? "Listo: descarga el artefacto en GitHub Actions y súbelo a KDP.")
+    );
+
+    if (summary.assembleError) {
+      // Book exists and queue is marked, but there is nothing to upload: go red so
       // GitHub emails Wolfgang, without losing the artifact or the state.
       throw new Error(`Libro generado pero no ensamblado: ${summary.assembleError}`);
     }

@@ -42,7 +42,9 @@ const schema = z.object({
       max_regenerations: z.number().int().min(0).max(5).default(2),
       approval_threshold: z.number().min(1).max(10).default(7),
       borderline_threshold: z.number().min(1).max(10).default(5.5),
-      vision_model: z.string().default("gemini-2.5-flash"),
+      vision_model: z.string().default("gemini-3.8-flash"),
+      // Cover art is checked too; the best attempt is kept.
+      max_cover_attempts: z.number().int().min(1).default(2),
       auto_approve_passing: z.boolean().default(true),
       auto_regenerate: z.boolean().default(true),
       // Deterministic pre-check on the binarized page (no API call): fraction of black
@@ -55,8 +57,9 @@ const schema = z.object({
     .default({}),
   gemini: z
     .object({
-      model_text: z.string().default("gemini-2.5-flash"),
-      model_image: z.string().default("gemini-3.1-flash-image-preview"),
+      model_text: z.string().default("gemini-3.8-flash"),
+      model_image: z.string().default("gemini-nano-banana-3"),
+      model_cover: z.string().default("gemini-nano-banana-3"),
       // Native output resolution. 2K at 3:4 is upscaled ~1.5x to 300 DPI; binarized line
       // art survives that cleanly. 4K gives real detail at more tokens per image.
       image_size: z.enum(["512", "1K", "2K", "4K"]).default("2K"),
@@ -90,10 +93,11 @@ const schema = z.object({
   budget: z
     .object({
       enabled: z.boolean().default(true),
-      max_usd_per_run: z.number().min(0).default(5),
-      cost_per_image_usd: z.number().min(0).default(0.04),
-      cost_per_text_usd: z.number().min(0).default(0.002),
-      cost_per_vision_usd: z.number().min(0).default(0.01),
+      max_usd_per_run: z.number().min(0).default(6),
+      cost_per_image_usd: z.number().min(0).default(0.06),
+      cost_per_cover_usd: z.number().min(0).default(0.06),
+      cost_per_text_usd: z.number().min(0).default(0.05),
+      cost_per_vision_usd: z.number().min(0).default(0.015),
       cost_per_apify_call_usd: z.number().min(0).default(0.05),
     })
     .default({}),

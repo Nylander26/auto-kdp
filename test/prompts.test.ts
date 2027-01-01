@@ -12,10 +12,10 @@ describe("bold-easy audience", () => {
     expect(p).not.toMatch(/intricate/);
   });
 
-  it("page prompt keeps the motif away from the edges, extra on the spine side", () => {
+  it("page prompt keeps the motif away from the edges and never mentions the spine, which made the model draw it", () => {
     const p = buildPagePrompt("a wreath with a bow", "cozy", "bold-easy");
     expect(p).toMatch(/generous white margin/);
-    expect(p).toMatch(/left side, where the book spine/);
+    expect(p).not.toMatch(/spine|binding/);
     expect(p).not.toMatch(/fills most of the page/);
   });
 
@@ -24,7 +24,7 @@ describe("bold-easy audience", () => {
   });
 
   it("cover, plan and validator prompts name the audience", () => {
-    expect(buildCoverPrompt("c", "g", "bold-easy")).toMatch(/bold and easy adult coloring book/);
+    expect(buildCoverPrompt("c", "bold-easy")).toMatch(/bold and easy adult coloring book/);
     expect(buildPlanPrompt("cozy christmas", "bold-easy", 30, "US")).toMatch(/bold and easy/);
     expect(buildValidatorPrompt("s", "g", "bold-easy")).toMatch(/not babyish|rather than babyish/);
   });

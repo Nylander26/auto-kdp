@@ -30,6 +30,8 @@ export interface BookPlan {
   styleGuide: string;  // one shared art direction so every page looks like the same book
   coverConcept: string;
   pages: PagePlan[];
+  /** Unused scenes: replace a slot whose subject keeps failing validation. */
+  spareSubjects?: string[];
 }
 
 export interface BookSeries {
@@ -46,7 +48,7 @@ export interface BookMeta extends BookPlan {
   paper: PaperType;
   bleed: boolean;
   createdAt: string;
-  cover?: { raw: string; prompt: string; createdAt: string };
+  cover?: { raw: string; prompt: string; createdAt: string; check?: CoverCheck };
   /** Niche preset id (lib/presets.ts), when the book was planned from one. */
   preset?: string;
   /** Recurring character sheet id (lib/characters.ts), e.g. "gigi". */
@@ -54,6 +56,13 @@ export interface BookMeta extends BookPlan {
   series?: BookSeries;
   /** Fixed list price from the preset; listing.json uses it instead of suggesting one. */
   targetPriceUsd?: number;
+}
+
+export interface CoverCheck {
+  score: number; // 1-10; capped below the borderline threshold when there are blockers
+  blockers: string[];
+  concerns: string[];
+  suggestions: string[];
 }
 
 export interface ValidationScores {
@@ -89,4 +98,6 @@ export interface PageMeta {
   regenerationCount?: number;
   parentPageId?: string;
   forceApproved?: boolean;
+  /** Borderline page accepted by an unattended run: a human should look at it first. */
+  autoAccepted?: boolean;
 }

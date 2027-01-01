@@ -17,7 +17,7 @@
  */
 import { getConfig } from "./config.js";
 
-export type SpendCategory = "image" | "text" | "vision" | "apify";
+export type SpendCategory = "image" | "cover" | "text" | "vision" | "apify";
 
 export class BudgetExceededError extends Error {
   constructor(
@@ -52,12 +52,13 @@ function state(): BudgetState {
       cap: b.max_usd_per_run,
       unit: {
         image: b.cost_per_image_usd,
+        cover: b.cost_per_cover_usd,
         text: b.cost_per_text_usd,
         vision: b.cost_per_vision_usd,
         apify: b.cost_per_apify_call_usd,
       },
       spent: 0,
-      counts: { image: 0, text: 0, vision: 0, apify: 0 },
+      counts: { image: 0, cover: 0, text: 0, vision: 0, apify: 0 },
     };
   }
   return _state;
@@ -99,6 +100,6 @@ export function budgetReport(): string {
   const s = state();
   if (!s.enabled) return "💰 Presupuesto: deshabilitado";
   const cap = s.cap > 0 ? `$${s.cap.toFixed(2)}` : "sin tope";
-  const parts = `img=${s.counts.image} · vision=${s.counts.vision} · texto=${s.counts.text} · apify=${s.counts.apify}`;
+  const parts = `img=${s.counts.image} · portada=${s.counts.cover} · vision=${s.counts.vision} · texto=${s.counts.text} · apify=${s.counts.apify}`;
   return `💰 Gasto del run: $${s.spent.toFixed(2)} / ${cap} (${parts})`;
 }

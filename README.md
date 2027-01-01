@@ -93,7 +93,11 @@ consistencia depende de la ficha + el validador, no de imagen de referencia.
 Guardrails en todos los prompts: nada de marcas/personajes con copyright y
 nada de claims médicos (dementia/Alzheimer/therapy/memory/brain health) en
 título, descripción ni keywords. En audiencia `bold-easy` el validador
-bloquea detalle fino, zonas menores de ~1 cm y más de ~10 regiones.
+bloquea solo texturas dominantes y páginas saturadas; unas pocas zonas
+pequeñas bajan la nota pero no fuerzan (ni pagan) una regeneración.
+
+Antes de validar, `postprocess/stray-lines.ts` borra gratis las líneas sueltas
+de «borde de hoja» que a veces dibuja el modelo.
 
 ## Generación semanal automática (GitHub Action)
 
@@ -109,16 +113,20 @@ Qué hace en cada ejecución:
 1. Instala dependencias y pasa typecheck + tests **antes** de gastar API.
 2. Elige el primer libro `pending` cuya `target_date` ya llegó. Si no hay
    ninguno, termina en verde sin generar ni gastar.
-3. Ejecuta plan → generate → validate (→ assemble si todas las páginas
-   quedan aprobadas) con el preset/tema/volumen/personaje de la cola.
+3. Ejecuta plan → generate → validate → assemble con el
+   preset/tema/volumen/personaje de la cola, sin esperar a nadie: reintenta
+   los fallos pasajeros de la API, acepta las páginas dudosas sin defectos
+   (quedan marcadas en el resumen) y cambia por una escena de repuesto las
+   que siguen rechazadas. Una página con un defecto real nunca se acepta.
+   La portada también se valida (2 intentos como máximo; se queda la mejor).
 4. Sube un **artefacto** (`kdp-<fecha>-<id>`, retención 30 días) con
    `summary.md`/`summary.json`, el libro completo en `book/` (páginas
    `print.png` + `page.json`, portada, `book.json`) y, si se ensambló,
    `interior.pdf`, `cover.pdf` y `listing.json` en la raíz del artefacto.
-   Si quedan páginas dudosas o rechazadas no hay PDFs: el resumen las lista
-   y toca revisarlas en local (descomprime `book/` en
-   `output/books/<book-id>/`, `pnpm review --book <book-id>`,
-   `pnpm assemble --book <book-id>`).
+   Si aun así falta alguna página no hay PDFs, el job queda en rojo (GitHub
+   avisa por correo) y el resumen dice qué rehacer en local (copia `book/` en
+   `output/books/<book-id>/` y ejecuta `generate`, `validate`, `review` y
+   `assemble` con `--book <book-id>`: solo rehacen lo que falta).
 5. Marca el libro `generated` en `queue/books.yaml` y commitea **solo ese
    archivo** (PDFs e imágenes nunca entran al repo). Si la generación falla
    a mitad, no marca nada, el job queda en rojo y GitHub avisa por correo;
@@ -141,10 +149,10 @@ gastar nada. No pongas la clave en el repo ni en un chat.
 - Minutos de Actions: gratis en este repo público. El artefacto se borra a
   los 30 días.
 - API Gemini/Nano Banana: es el coste real. Con las estimaciones de
-  `config.yaml::budget` (0,04 $/imagen, 0,01 $/validación Vision), un libro
-  de 50 diseños sale a **~2,54 $ base** (51 imágenes con portada + 50
-  validaciones) y cada regeneración suma ~0,05 $; el de Pascua (40 diseños),
-  ~2,04 $ base. El guardarraíl `budget.max_usd_per_run` corta en **5 $** por
+  `config.yaml::budget` (0,06 $/imagen, 0,015 $/validación Vision), un libro
+  de 50 diseños sale a **~3,90 $ base** (51 imágenes con portada + 51
+  validaciones + plan) y cada regeneración suma ~0,075 $; el de Pascua (40
+  diseños), ~3,15 $ base. El guardarraíl `budget.max_usd_per_run` corta en **6 $** por
   ejecución antes de pasarse. Son estimaciones del código, no la factura
   real de Google: revisa el consumo en AI Studio tras el primer libro.
 
@@ -162,8 +170,8 @@ gastar nada. No pongas la clave en el repo ni en un chat.
   descargable (`kdp-<fecha>-<id>-prueba-5-disenos`, con el resumen marcado
   como PRUEBA) para comprobar que plan, generación, validación y ensamblado
   funcionan sin pagar el libro completo. Coste estimado con
-  `config.yaml::budget`: 6 imágenes × 0,04 $ + 5 validaciones × 0,01 $ +
-  planificación ≈ **0,30 $** (cada regeneración suma ~0,05 $). Con `pages`
+  `config.yaml::budget`: 6 imágenes × 0,06 $ + 6 validaciones × 0,015 $ +
+  planificación ≈ **0,50 $** (cada regeneración suma ~0,075 $). Con `pages`
   informado la ejecución es **siempre ad-hoc**: no marca ningún libro de la
   cola ni commitea `queue/books.yaml`, la cola queda intacta y el lunes
   programado genera el volumen completo de 50 diseños igual. `pages` debe

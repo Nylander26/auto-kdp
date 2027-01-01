@@ -11,6 +11,11 @@ export const MAX_TITLE_SUBTITLE = 200;
 export const KEYWORD_SLOTS = 7;
 export const MAX_KEYWORD_LEN = 50;
 
+/** Extra subjects planned up front, used when a scene keeps failing validation. */
+export function spareCount(pages: number): number {
+  return Math.max(2, Math.ceil(pages * 0.12));
+}
+
 export interface PlanPromptOpts {
   preset?: NichePreset | undefined;
   rendered?: RenderedPreset | undefined;
@@ -25,6 +30,7 @@ export function buildPlanPrompt(
   country: string,
   opts: PlanPromptOpts = {}
 ): string {
+  const wanted = pages + spareCount(pages);
   const who: Record<Audience, string> = {
     kids: "children aged 4-8 (simple, friendly, big shapes, nothing scary)",
     adults: "adults who color to relax (detailed, intricate, calming)",
@@ -41,7 +47,7 @@ This book follows the "${opts.preset.id}" preset. Use EXACTLY this metadata (do 
 - styleGuide: "${opts.preset.styleGuide}"
 Subject criteria: ${opts.rendered.subjectCriteria}
 ${opts.preset.seedSubjects ? `Seed subjects to adapt and expand to ${pages} distinct scenes (vary them, do not repeat):\n${opts.preset.seedSubjects.map((s) => `- ${s}`).join("\n")}` : ""}
-Your creative work is the description, the cover concept and the ${pages} page subjects.
+Your creative work is the description, the cover concept and the page subjects.
 `
       : "";
   const characterBlock = opts.character
@@ -70,8 +76,8 @@ Rules:
 - keywords: exactly ${KEYWORD_SLOTS} long-tail search phrases (<= ${MAX_KEYWORD_LEN} chars each) NOT repeating words from the title.
 - categories: 3 Amazon browse paths, e.g. "Books > Crafts, Hobbies & Home > Coloring Books for Grown-Ups > Animals".
 - styleGuide: ONE art direction for every page (line weight, level of detail, background treatment, mood) so the book looks consistent.
-- coverConcept: a full-color cover illustration idea (no text — the title is added later).
-- pages: ${pages} DISTINCT subjects, each a concrete scene in one sentence; vary poses, settings and composition; avoid repeating the same scene.
+- coverConcept: a full-color cover illustration in 2-3 sentences (no text — the title is added later). One large, instantly readable hero subject in a complete, inviting scene: say what is in the foreground, what is behind, the light and the 4-5 main colors. It must make a shopper stop scrolling. Never a plain or single-color background, never an isolated object.
+- pages: ${wanted} DISTINCT subjects, each a concrete scene in one sentence; vary poses, settings and composition; avoid repeating the same scene. The last ${wanted - pages} are spares: never count them in the title, subtitle or description.
 
 Return strict JSON:
 {
@@ -126,6 +132,7 @@ export function normalizePlan(raw: RawPlan, wantedPages: number): BookPlan {
   if (subjects.length < minPages) {
     throw new Error(`El plan trae ${subjects.length} páginas distintas (mínimo ${minPages})`);
   }
+  const spareSubjects = subjects.slice(wantedPages);
   const pages: PagePlan[] = subjects.slice(0, wantedPages).map((subject, i) => ({ index: i + 1, subject }));
 
   const kwSeen = new Set<string>();
@@ -148,5 +155,6 @@ export function normalizePlan(raw: RawPlan, wantedPages: number): BookPlan {
     styleGuide: str(raw.styleGuide),
     coverConcept: str(raw.coverConcept),
     pages,
+    ...(spareSubjects.length > 0 ? { spareSubjects } : {}),
   };
 }

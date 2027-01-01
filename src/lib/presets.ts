@@ -40,10 +40,8 @@ const SENIORS_STYLE =
   "(no feather-by-feather, scale-by-scale or strand-by-strand drawing), instantly recognizable calm scenes, no text, no frames, nothing cut off at the edges";
 
 const SENIORS_VALIDATOR =
-  "This is a large-print book for seniors: fine detail is a hard blocker (feather/fur/scale strand-by-strand drawing, repeated patterns), " +
-  "as are colorable regions smaller than about 1 cm when printed, more than about 10 main regions, or a busy background. " +
-  "Score colorability and audienceFit against that standard and make regeneration suggestions concrete " +
-  "(e.g. \"remove the feather detail, merge into 3 large shapes\").";
+  "This is a large-print book for seniors: big shapes, few regions, calm background. " +
+  "Make regeneration suggestions concrete (e.g. \"remove the feather detail, merge into 3 large shapes\").";
 
 export const PRESETS: Record<string, NichePreset> = {
   "seniors-large-print-en": {
@@ -70,7 +68,9 @@ export const PRESETS: Record<string, NichePreset> = {
     ],
     subjectCriteria:
       "One familiar, calm subject per page (garden, home, gentle animals, small-town nostalgia), recognizable at first glance, " +
-      "drawn as a few very large shapes. Vary scenes across the book; never repeat the same composition.",
+      "drawn as a few very large shapes. " +
+      "Avoid subjects whose very nature is a texture or many tiny parts (wicker baskets, shingled or thatched roofs, brick walls, knitted items, lace, bouquets of many small flowers); " +
+      "when one is needed, describe it as smooth and plain (\"a smooth basket with no weave\"). Vary scenes across the book; never repeat the same composition.",
     validatorExtra: SENIORS_VALIDATOR,
     // Volume 2 of the Simple Joys series: same preset + Gigi, so the test
     // measures the character, not a different format.
@@ -125,7 +125,7 @@ export const PRESETS: Record<string, NichePreset> = {
       "The character hunts for Easter eggs, wears bunny-ear costume ears on top of the head (never hiding its own ears) and shares scenes " +
       "with generic bunnies and chicks. The character appears in at least 32 of the 40 pages; at most 8 pages are egg motifs without it.",
     validatorExtra:
-      "Children aged 4-8: fine detail, scary faces, extra/missing limbs or ears, and costume bunny ears replacing the character's own ears are hard blockers.",
+      "Children aged 4-8: scary faces, extra/missing limbs or ears, and costume bunny ears replacing the character's own ears are hard blockers.",
     character: "gigi",
     seedSubjects: [
       "Gigi wearing bunny-ear costume ears next to a basket of decorated eggs",

@@ -5,6 +5,7 @@
  * white page canvas of the interior trim size.
  */
 import sharp from "sharp";
+import { removeStrayLines } from "./stray-lines.js";
 import { artSafeArea, inToPx, type Size } from "../lib/kdp-specs.js";
 
 export interface PrintPageOptions {
@@ -15,7 +16,7 @@ export interface PrintPageOptions {
   // sank into the binding curve in a printed proof. Default 0.75".
   gutterMarginIn?: number;
   threshold?: number; // 0-255, pixels darker than this become black
-  maxFrameCoverage?: number; // crop a drawn page frame first, so it is salvaged instead of regenerated
+  maxFrameCoverage?: number; // erase stray page-edge lines and crop a drawn frame first, so the page is salvaged instead of regenerated
 }
 
 export async function toPrintPage(input: Buffer, opts: PrintPageOptions): Promise<Buffer> {
@@ -25,7 +26,9 @@ export async function toPrintPage(input: Buffer, opts: PrintPageOptions): Promis
   const boxW = inToPx(safe.width);
   const boxH = inToPx(safe.height);
 
-  const source = opts.maxFrameCoverage === undefined ? input : await cropFrame(input, opts.maxFrameCoverage);
+  const source = opts.maxFrameCoverage === undefined
+      ? input
+      : await cropFrame((await removeStrayLines(input)).image, opts.maxFrameCoverage);
   const art = await sharp(source)
     .flatten({ background: "#ffffff" })
     .grayscale()

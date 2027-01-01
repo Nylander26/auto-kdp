@@ -21,7 +21,8 @@ validator:
   max_regenerations: 2          # tope duro de regeneraciones por página
   approval_threshold: 7.0       # overall >= → approved
   borderline_threshold: 5.5     # entre esto y approval → revisión manual
-  vision_model: "gemini-2.5-flash"
+  vision_model: "gemini-3.8-flash"  # no usar 2.5-flash: desde 2026-12-01 Google lo enruta a un modelo lite
+  max_cover_attempts: 2         # la portada también se valida; se queda el mejor intento
   auto_approve_passing: true    # aprobadas por la IA saltan la revisión manual
   auto_regenerate: true         # rechazadas se regeneran solas hasta el tope
   min_ink_coverage: 0.02        # pre-check sin API: página casi vacía
@@ -29,8 +30,9 @@ validator:
   max_frame_coverage: 0.9       # pre-check sin API: marco de página (4 lados cerrados)
 
 gemini:
-  model_text: "gemini-2.5-flash"
-  model_image: "gemini-3.1-flash-image-preview"
+  model_text: "gemini-3.8-flash"
+  model_image: "gemini-nano-banana-3"
+  model_cover: "gemini-nano-banana-3"
   image_size: "2K"              # 4K = más detalle a 300 DPI, más tokens por imagen
 
 pricing:                        # verificar contra la tabla actual de KDP antes de publicar
@@ -51,10 +53,11 @@ pipeline:
 
 budget:
   enabled: true
-  max_usd_per_run: 5.0          # ~30 páginas + regeneraciones + validación ≈ $2-3
-  cost_per_image_usd: 0.04
-  cost_per_text_usd: 0.002
-  cost_per_vision_usd: 0.01
+  max_usd_per_run: 6.0          # 50 páginas + portada + validación ≈ $3.9; el resto es margen para regenerar
+  cost_per_image_usd: 0.06      # tarifa 2K 0,0504 + razonamiento (ai.google.dev/pricing, 2027-01-01)
+  cost_per_cover_usd: 0.06
+  cost_per_text_usd: 0.05       # plan de ~55 escenas, con razonamiento
+  cost_per_vision_usd: 0.015
   cost_per_apify_call_usd: 0.05
 
 # Presets (CLI, no config): --preset seniors-large-print-en --theme "Flowers and Gardens"

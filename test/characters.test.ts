@@ -29,9 +29,9 @@ describe("character sheet", () => {
     expect(withGigi).toMatch(/copyrighted characters/);
     const generic = buildPagePrompt("a garden", "g", "bold-easy");
     expect(generic).not.toMatch(/Gigi/);
-    expect(buildCoverPrompt("c", "g", "kids", { character: gigi })).toMatch(/exact character/);
+    expect(buildCoverPrompt("c", "kids", { character: gigi })).toMatch(/exact character/);
     expect(
-      buildCoverPrompt("c", "g", "bold-easy", { series: { name: "Simple Joys", volume: 2 } })
+      buildCoverPrompt("c", "bold-easy", { series: { name: "Simple Joys", volume: 2 } })
     ).toMatch(/volume 2 of the series/);
   });
 
@@ -50,11 +50,12 @@ describe("character sheet", () => {
     expect(withPreset).toMatch(/SAME character/);
   });
 
-  it("validator adds characterConsistency + seniors fine-detail blockers only when relevant", () => {
+  it("validator adds characterConsistency + the large-print standard only when relevant", () => {
     const v = buildValidatorPrompt("Gigi in the garden", "g", "bold-easy", { character: gigi });
     expect(v).toMatch(/characterConsistency/);
     expect(v).toMatch(/strand by strand/);
-    expect(v).toMatch(/1 cm/);
+    expect(v).toMatch(/LARGE-PRINT/);
+    expect(v).toMatch(/NOT blockers/); // small regions alone must not force a regeneration
     const kids = buildValidatorPrompt("a bunny", "g", "kids");
     expect(kids).not.toMatch(/characterConsistency/);
     expect(kids).not.toMatch(/LARGE-PRINT/);

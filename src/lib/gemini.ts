@@ -6,13 +6,40 @@ import { charge } from "./budget.js";
 const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
 const cfg = getConfig();
 
+// ── Transient failures ────────────────────────────────────────────────────────
+
+const RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
+const TEXT_TIMEOUT_MS = 180_000;
+
+/** Overload, rate limit, network drop or timeout: worth waiting for. Bad requests are not. */
+export function isTransient(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (typeof status === "number") return status === 429 || status >= 500;
+  const text = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  return /fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|abort|timed? ?out/i.test(text);
+}
+
+/** An unattended weekly run must survive a passing 503 instead of losing the book. */
+export async function withRetry<T>(call: () => Promise<T>, delays: number[] = RETRY_DELAYS_MS): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await call();
+    } catch (err) {
+      const delay = delays[i];
+      if (delay === undefined || !isTransient(err)) throw err;
+      console.log(`  ⏳ Gemini no responde (${err instanceof Error ? err.message.slice(0, 120) : err}); reintento en ${delay / 1000}s`);
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+}
+
 // ── Text client ───────────────────────────────────────────────────────────────
 
-const textModel = genAI.getGenerativeModel({ model: cfg.gemini.model_text });
+const textModel = genAI.getGenerativeModel({ model: cfg.gemini.model_text }, { timeout: TEXT_TIMEOUT_MS });
 
 export async function generateText(prompt: string): Promise<string> {
   charge("text");
-  const result: GenerateContentResult = await textModel.generateContent(prompt);
+  const result: GenerateContentResult = await withRetry(() => textModel.generateContent(prompt));
   return result.response.text();
 }
 
@@ -30,10 +57,10 @@ export async function generateJSON<T>(prompt: string): Promise<T> {
     model: cfg.gemini.model_text,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     generationConfig: { responseMimeType: "application/json" } as any,
-  });
+  }, { timeout: TEXT_TIMEOUT_MS });
 
   const attempt = async (): Promise<T> => {
-    const result = await jsonModel.generateContent(prompt);
+    const result = await withRetry(() => jsonModel.generateContent(prompt));
     const raw = result.response.text();
     const cleaned = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
     return JSON.parse(cleaned) as T;
@@ -89,14 +116,13 @@ export async function analyzeImage<T>(
     model: visionModelName,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     generationConfig: { responseMimeType: "application/json", temperature: 0.2 } as any,
-  });
+  }, { timeout: TEXT_TIMEOUT_MS });
 
   const attempt = async (): Promise<T> => {
-    await waitForVisionSlot();
-    const result = await visionModel.generateContent([
-      { text: prompt },
-      { inlineData: { data: imageBase64, mimeType } },
-    ]);
+    const result = await withRetry(async () => {
+      await waitForVisionSlot();
+      return visionModel.generateContent([{ text: prompt }, { inlineData: { data: imageBase64, mimeType } }]);
+    });
     const raw = result.response.text();
     const cleaned = raw.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
     return JSON.parse(cleaned) as T;
@@ -112,15 +138,12 @@ export async function analyzeImage<T>(
 
 // ── Image client ──────────────────────────────────────────────────────────────
 
-// Single model — the configured one (Nano Banana 2). No automatic fallback: regenerations
-// must keep the same look as the rest of the book.
+// One configured model for every page, no automatic fallback: regenerations must keep the
+// same look as the rest of the book. Only the cover may use another (gemini.model_cover).
 // SDK RequestOptions.timeout aborta el fetch subyacente — sin requests colgando.
 const IMAGE_TIMEOUT_MS = 240_000;
 
-const imageModel = genAI.getGenerativeModel(
-  { model: cfg.gemini.model_image },
-  { timeout: IMAGE_TIMEOUT_MS }
-);
+const imageModel = (model: string) => genAI.getGenerativeModel({ model }, { timeout: IMAGE_TIMEOUT_MS });
 
 // Token bucket: 8 req/min (free tier cap is 10, we stay under)
 const IMAGE_RATE_LIMIT = 8;
@@ -154,6 +177,10 @@ export interface ImageGenOptions {
   aspectRatio?: string;
   // Override the configured native resolution ("512" | "1K" | "2K" | "4K").
   imageSize?: string;
+  /** Overrides gemini.model_image (the cover may use another model). */
+  model?: string;
+  /** Budget line this image is charged to. */
+  spend?: "image" | "cover";
 }
 
 // responseModalities + imageConfig are not yet in the SDK GenerationConfig types.
@@ -185,10 +212,13 @@ export async function generateImage(
   prompt: string,
   opts?: ImageGenOptions
 ): Promise<GeneratedImage> {
-  charge("image");
-  await waitForImageSlot();
-  const result = await imageModel.generateContent(imageRequest(prompt, opts));
-  const img = extractImage(result, cfg.gemini.model_image);
+  charge(opts?.spend ?? "image");
+  const model = opts?.model ?? cfg.gemini.model_image;
+  const result = await withRetry(async () => {
+    await waitForImageSlot();
+    return imageModel(model).generateContent(imageRequest(prompt, opts));
+  });
+  const img = extractImage(result, model);
   if (img) return img;
   throw new Error(noImageReason(result));
 }

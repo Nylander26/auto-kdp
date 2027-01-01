@@ -37,3 +37,11 @@ describe("normalizePlan", () => {
     expect(() => normalizePlan({ pages: subjects(30) }, 30)).toThrow();
   });
 });
+
+describe("spare scenes", () => {
+  it("keeps the extra subjects as spares instead of adding pages", () => {
+    const plan = normalizePlan({ title: "T", pages: Array.from({ length: 32 }, (_, i) => `scene ${i}`) }, 30);
+    expect(plan.pages).toHaveLength(30);
+    expect(plan.spareSubjects).toEqual(["scene 30", "scene 31"]);
+  });
+});

@@ -83,7 +83,8 @@ export async function planBook(niche: string, opts: PlanBookOpts = {}): Promise<
   // the model writes description, cover concept and subjects, not the listing.
   if (preset && rendered) {
     plan.title = rendered.title;
-    plan.subtitle = rendered.subtitle;
+    // The count on the cover must be the real one even if the model planned fewer scenes.
+    plan.subtitle = renderPreset(preset, { theme: opts.theme ?? niche, characterName: character?.name, pages: plan.pages.length }).subtitle;
     plan.keywords = rendered.keywords;
     plan.categories = rendered.categories;
     plan.styleGuide = preset.styleGuide;
