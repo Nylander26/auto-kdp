@@ -5,7 +5,7 @@ import { join } from "path";
 import sharp from "sharp";
 import { PDFDocument } from "pdf-lib";
 import { buildInteriorSequence, renderInterior } from "../src/assembler/interior.js";
-import { renderCover } from "../src/assembler/cover.js";
+import { renderCover, splitTitle } from "../src/assembler/cover.js";
 import { htmlToText, sanitize } from "../src/assembler/text.js";
 import { toPrintPage, inkCoverage } from "../src/postprocess/line-art.js";
 import { coverLayout } from "../src/lib/kdp-specs.js";
@@ -134,3 +134,13 @@ describe("text helpers", () => {
   });
 });
 
+
+describe("cover title", () => {
+  it("splits the series/format from the theme so the theme can be set large", () => {
+    expect(splitTitle("Large Print Coloring Book for Seniors: Flowers and Gardens")).toEqual({
+      kicker: "Large Print Coloring Book for Seniors",
+      headline: "Flowers and Gardens",
+    });
+    expect(splitTitle("Cozy Cats")).toEqual({ kicker: "", headline: "Cozy Cats" });
+  });
+});

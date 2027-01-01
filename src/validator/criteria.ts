@@ -36,7 +36,8 @@ export function buildValidatorPrompt(
   const seniorsBlock =
     audience === "bold-easy"
       ? `
-LARGE-PRINT / SENIORS HARD BLOCKERS (verdict "rejected", overall <= 4): fine detail of any kind (feather, fur or scale drawn strand by strand, repeated patterns, textures); colorable regions smaller than about 1 cm when printed; more than about 10 main regions; a busy or cluttered background. Score colorability and audienceFit against this standard. Regeneration suggestions must be concrete, e.g. "remove the feather detail, merge into 3 large shapes".
+LARGE-PRINT / SENIORS STANDARD. Hard blocker only when it is obvious at first glance: a texture or repeated pattern covering a large part of the drawing (woven wicker, shingles, bricks, strand-by-strand fur, feathers or scales), or a crowded page with no clear main subject.
+NOT blockers, list them under "concerns" and score overall 6-8: a few small regions (flower centers, petals inside a rose, a knob, a bird's eye), somewhat more regions than ideal, a light simple background, a few wood-grain or leaf-vein strokes. Do not estimate centimetres: judge whether an older adult with a marker could enjoy coloring this page. Regeneration suggestions must be concrete, e.g. "remove the feather detail, merge into 3 large shapes".
 `
       : "";
   const characterBlock = opts.character
@@ -58,7 +59,7 @@ Score 1-10:
 4. audienceFit — complexity matches ${who} (${FIT[audience]}).
 5. overall — weighted judgement; cap at 5 if any score is <= 3.
 ${characterBlock}
-HARD BLOCKERS (verdict "rejected", overall <= 4): any text/letters/watermark; a page border/frame; anatomy errors; the artwork cut off at an edge; mostly empty page; a recognizable copyrighted character or brand logo.
+HARD BLOCKERS (verdict "rejected", overall <= 4): any text/letters/watermark; a page border/frame; stray straight lines along a side or the bottom that are not part of the scene (they look like the edge of a sheet of paper or a book spine); anatomy errors; the artwork cut off at an edge; mostly empty page; a recognizable copyrighted character or brand logo.
 ${seniorsBlock}
 Return strict JSON:
 {
@@ -69,7 +70,7 @@ Return strict JSON:
 }
 
 Thresholds: overall >= ${v.approval_threshold} approved; >= ${v.borderline_threshold} borderline; else rejected.
-Be strict — a buyer leaves a 1-star review for a single broken page.
+Be strict about real defects — a buyer leaves a 1-star review for a single broken page — but never invent one: a blocker must be something you can point at in the image. Matters of taste or degree are concerns.
 `.trim();
 }
 

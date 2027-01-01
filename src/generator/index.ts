@@ -6,7 +6,8 @@
 import { getFlag, hasFlag, isMain } from "../lib/args.js";
 import { latestBookId, listPages, readBook } from "../lib/book-store.js";
 import { budgetReport, BudgetExceededError } from "../lib/budget.js";
-import { generateCover, generatePage } from "./page.js";
+import { generateCheckedCover } from "../validator/cover.js";
+import { generatePage } from "./page.js";
 
 export async function generateBook(bookId: string, opts: { limit?: number; regenCover?: boolean } = {}): Promise<number> {
   let book = readBook(bookId);
@@ -28,7 +29,7 @@ export async function generateBook(bookId: string, opts: { limit?: number; regen
 
   if (!book.cover || opts.regenCover) {
     try {
-      book = await generateCover(book);
+      book = await generateCheckedCover(book);
       console.log(`  ✓ portada: ${book.cover?.raw}`);
     } catch (err) {
       if (err instanceof BudgetExceededError) throw err;

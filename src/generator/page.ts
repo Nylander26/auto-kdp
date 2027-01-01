@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, readdirSync } from "fs";
 import { join } from "path";
 import { generateImage } from "../lib/gemini.js";
 import { getConfig } from "../lib/config.js";
@@ -58,16 +58,18 @@ export async function generatePage(book: BookMeta, plan: PagePlan, regen?: Regen
   return page;
 }
 
-/** Full-color cover art (front panel only). Stored on book.json; always reviewed by a human. */
-export async function generateCover(book: BookMeta): Promise<BookMeta> {
-  const prompt = buildCoverPrompt(book.coverConcept, book.styleGuide, book.audience, {
+/** Full-color cover art (front panel only), one file per attempt. Stored on book.json. */
+export async function generateCover(book: BookMeta, hints: string[] = []): Promise<BookMeta> {
+  const base = buildCoverPrompt(book.coverConcept, book.audience, {
     character: getCharacter(book.character),
     series: book.series,
   });
-  const img = await generateImage(prompt, { aspectRatio: "3:4" });
+  const prompt = hints.length > 0 ? `${base}\nFix these problems from the previous attempt:\n${hints.map((h) => `- ${h}`).join("\n")}` : base;
+  const img = await generateImage(prompt, { aspectRatio: "3:4", model: getConfig().gemini.model_cover, spend: "cover" });
   const dir = join(bookDir(book.id), "cover");
   mkdirSync(dir, { recursive: true });
-  const raw = join(dir, "raw.png");
+  const attempt = readdirSync(dir).filter((f) => /^raw(-\d+)?\.png$/.test(f)).length + 1;
+  const raw = join(dir, attempt === 1 ? "raw.png" : `raw-${attempt}.png`);
   writeFileSync(raw, Buffer.from(img.base64, "base64"));
   const updated: BookMeta = { ...book, cover: { raw, prompt, createdAt: new Date().toISOString() } };
   writeBook(updated);

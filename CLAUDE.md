@@ -30,8 +30,9 @@ Without `--book`, commands target the most recently planned book.
 ```
 src/planner/     → Gemini JSON plan: title/subtitle/description/7 keywords/categories, ONE styleGuide, page subjects
 src/generator/   → prompts.ts (page + cover prompts) · page.ts (generatePage / generateCover) · index.ts (CLI)
-src/postprocess/ → line-art.ts: grayscale → trim → fit into margins → threshold → white trim-size page @300 DPI; inkCoverage()
+src/postprocess/ → line-art.ts: erase stray page-edge lines (stray-lines.ts) → grayscale → trim → fit into margins → threshold → white trim-size page @300 DPI; inkCoverage()
 src/validator/   → criteria.ts (rubric, normalizeValidation, inkCheck pre-check) · index.ts (loop, regeneratePage)
+                   cover.ts (cover score, keeps best of N) · complete.ts (unattended: retries, spare scenes, auto-accept)
 src/reviewer/    → CLI review of pending-review pages
 src/assembler/   → interior.ts (slot sequence + render) · cover.ts (full wrap) · text.ts (WinAnsi sanitize, wrap)
 src/listing/     → pricing.ts (printing cost, royalty, suggested .99 price) · index.ts (listing.json)
