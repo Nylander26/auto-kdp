@@ -26,6 +26,13 @@ pnpm assemble
 
 Salida en `output/books/{id}/kdp/`. Ajustes en `config.yaml` (seudónimo, tamaño, papel, umbrales del validador, precios, presupuesto).
 
+Márgenes del arte: `book.margin_in` (0,5") en exterior/superior/inferior y
+`book.gutter_margin_in` (0,75") en el lado del lomo. KDP solo exige 0,375" de
+margen interior hasta 150 páginas, pero en la copia impresa el arte a 0,5" del
+lomo se metía en la curva de encuadernación y quedaba cortado/difícil de
+colorear; con 0,75" el área segura en 8.5x11 es 7,25" × 10" y el dibujo se
+desplaza hacia el centro/exterior de la página.
+
 ## Antes de publicar
 
 - Revisar cada página del PDF: la IA todavía se equivoca con manos, patas y texto escondido.
@@ -87,3 +94,72 @@ Guardrails en todos los prompts: nada de marcas/personajes con copyright y
 nada de claims médicos (dementia/Alzheimer/therapy/memory/brain health) en
 título, descripción ni keywords. En audiencia `bold-easy` el validador
 bloquea detalle fino, zonas menores de ~1 cm y más de ~10 regiones.
+
+## Generación semanal automática (GitHub Action)
+
+`.github/workflows/generar-libro-semanal.yml` genera **un libro por semana**
+desde la cola versionada `queue/books.yaml` (los 8 volúmenes de Simple Joys
++ Pascua con Gigi insertado el 25 de enero para enviarlo la semana del
+1 de febrero; por eso los volúmenes 4-8 van una semana más tarde que en el
+plan original). Cron: **lunes 07:00 UTC** = 08:00 en Madrid en invierno,
+09:00 en verano. También se puede lanzar a mano (ver abajo).
+
+Qué hace en cada ejecución:
+
+1. Instala dependencias y pasa typecheck + tests **antes** de gastar API.
+2. Elige el primer libro `pending` cuya `target_date` ya llegó. Si no hay
+   ninguno, termina en verde sin generar ni gastar.
+3. Ejecuta plan → generate → validate (→ assemble si todas las páginas
+   quedan aprobadas) con el preset/tema/volumen/personaje de la cola.
+4. Sube un **artefacto** (`kdp-<fecha>-<id>`, retención 30 días) con
+   `summary.md`/`summary.json`, el libro completo en `book/` (páginas
+   `print.png` + `page.json`, portada, `book.json`) y, si se ensambló,
+   `interior.pdf`, `cover.pdf` y `listing.json` en la raíz del artefacto.
+   Si quedan páginas dudosas o rechazadas no hay PDFs: el resumen las lista
+   y toca revisarlas en local (descomprime `book/` en
+   `output/books/<book-id>/`, `pnpm review --book <book-id>`,
+   `pnpm assemble --book <book-id>`).
+5. Marca el libro `generated` en `queue/books.yaml` y commitea **solo ese
+   archivo** (PDFs e imágenes nunca entran al repo). Si la generación falla
+   a mitad, no marca nada, el job queda en rojo y GitHub avisa por correo;
+   la semana siguiente reintentaría el mismo libro desde cero (y volvería a
+   gastar API), así que conviene mirar el error antes del lunes siguiente.
+
+Qué **no** hace: subir nada a KDP. Amazon bloquea el acceso de agentes de
+IA y no hay API de publicación; la revisión página a página y la subida
+siguen siendo manuales, con declaración de contenido generado por IA.
+
+### Puesta en marcha (único paso manual)
+
+Añade el secret de la API en GitHub: **Settings → Secrets and variables →
+Actions → New repository secret**, nombre exacto **`GEMINI_API_KEY`**, con
+tu clave de Google AI Studio. Sin ese secret la Action falla en rojo sin
+gastar nada. No pongas la clave en el repo ni en un chat.
+
+### Coste
+
+- Minutos de Actions: gratis en este repo público. El artefacto se borra a
+  los 30 días.
+- API Gemini/Nano Banana: es el coste real. Con las estimaciones de
+  `config.yaml::budget` (0,04 $/imagen, 0,01 $/validación Vision), un libro
+  de 50 diseños sale a **~2,54 $ base** (51 imágenes con portada + 50
+  validaciones) y cada regeneración suma ~0,05 $; el de Pascua (40 diseños),
+  ~2,04 $ base. El guardarraíl `budget.max_usd_per_run` corta en **5 $** por
+  ejecución antes de pasarse. Son estimaciones del código, no la factura
+  real de Google: revisa el consumo en AI Studio tras el primer libro.
+
+### Lanzar a mano, pausar y añadir libros
+
+- **A mano**: pestaña Actions → «Generar libro KDP semanal» → Run workflow.
+  Sin inputs genera el primer `pending` de la cola aunque su fecha no haya
+  llegado (adelanta la cola una semana). Con `preset`/`theme`/`volume`/
+  `character` genera un libro ad-hoc de prueba **sin tocar la cola**
+  (también gasta API).
+- **Pausar**: Actions → «Generar libro KDP semanal» → `···` → Disable
+  workflow. Para reanudar, Enable workflow. Ojo: GitHub desactiva los
+  schedules de repos públicos tras 60 días sin actividad; el commit semanal
+  de la cola cuenta como actividad mientras queden libros.
+- **Añadir libros**: edita `queue/books.yaml` (bloque nuevo con `id` único,
+  preset, tema, `target_date` en lunes y `status: pending`) y haz push a
+  `main`. Para regenerar uno ya generado, vuelve a `pending` y borra
+  `generated_at`/`book_id`/`assembled` — regenerar vuelve a gastar API.

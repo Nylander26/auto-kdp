@@ -25,8 +25,13 @@ const schema = z.object({
       single_sided: z.boolean().default(true),
       // Kids books: add a "This book belongs to" page after the copyright page.
       belongs_to_page: z.boolean().default(true),
-      // Inner margin around the artwork (inches). >= KDP's minimum gutter for < 151 pages.
+      // White margin around the artwork on outer/top/bottom edges (inches).
       margin_in: z.number().min(0.375).max(1.5).default(0.5),
+      // White margin on the spine (gutter) side (inches). KDP only requires
+      // 0.375" up to 150 pages, but a printed proof showed art 0.5" from the
+      // spine sinking into the binding; 0.75" keeps it in the visible,
+      // colorable area. Illustrations are rectos, so this is the left edge.
+      gutter_margin_in: z.number().min(0.375).max(1.5).default(0.75),
       // Optional real photo for the "Meet <character>" page (grayscale in the
       // B/W interior). Empty = text-only page. CLI override: --character-photo.
       meet_character_photo: z.string().default(""),
