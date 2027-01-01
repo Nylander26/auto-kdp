@@ -2,6 +2,8 @@
  * Book concept prompt + normalization of the model's JSON into KDP-safe metadata.
  */
 import type { Audience, BookPlan, PagePlan } from "../lib/types.js";
+import { characterPromptBlock, type CharacterSheet } from "../lib/characters.js";
+import type { NichePreset, RenderedPreset } from "../lib/presets.js";
 
 // KDP: title + subtitle together must stay under 200 characters; 7 keyword slots of
 // up to 50 characters each.
@@ -9,24 +11,61 @@ export const MAX_TITLE_SUBTITLE = 200;
 export const KEYWORD_SLOTS = 7;
 export const MAX_KEYWORD_LEN = 50;
 
-export function buildPlanPrompt(niche: string, audience: Audience, pages: number, country: string): string {
+export interface PlanPromptOpts {
+  preset?: NichePreset | undefined;
+  rendered?: RenderedPreset | undefined;
+  character?: CharacterSheet | undefined;
+  series?: { name: string; volume: number } | undefined;
+}
+
+export function buildPlanPrompt(
+  niche: string,
+  audience: Audience,
+  pages: number,
+  country: string,
+  opts: PlanPromptOpts = {}
+): string {
   const who: Record<Audience, string> = {
     kids: "children aged 4-8 (simple, friendly, big shapes, nothing scary)",
     adults: "adults who color to relax (detailed, intricate, calming)",
     "bold-easy": 'adults and seniors who want "bold and easy" pages (thick lines, big simple shapes, cozy, quick to finish, not childish)',
   };
+  const presetBlock =
+    opts.preset && opts.rendered
+      ? `
+This book follows the "${opts.preset.id}" preset. Use EXACTLY this metadata (do not rewrite it):
+- title: "${opts.rendered.title}"
+- subtitle: "${opts.rendered.subtitle}"
+- keywords: ${JSON.stringify(opts.rendered.keywords)}
+- categories: ${JSON.stringify(opts.rendered.categories)}
+- styleGuide: "${opts.preset.styleGuide}"
+Subject criteria: ${opts.rendered.subjectCriteria}
+${opts.preset.seedSubjects ? `Seed subjects to adapt and expand to ${pages} distinct scenes (vary them, do not repeat):\n${opts.preset.seedSubjects.map((s) => `- ${s}`).join("\n")}` : ""}
+Your creative work is the description, the cover concept and the ${pages} page subjects.
+`
+      : "";
+  const characterBlock = opts.character
+    ? `
+${characterPromptBlock(opts.character)}
+Page subjects must star ${opts.character.name} as the protagonist, in varied scenes, without changing any fixed trait.
+`
+    : "";
+  const seriesBlock = opts.series
+    ? `\nThis is volume ${opts.series.volume} of the series "${opts.series.name}": keep the same art direction and calm cover layout as the other volumes.\n`
+    : "";
   return `
 You are an expert Amazon KDP publisher of best-selling coloring books for the ${country} market.
 
 Plan a coloring book for the niche: "${niche}".
 Audience: ${who[audience]}.
 Number of illustrations: ${pages}.
-
+${presetBlock}${characterBlock}${seriesBlock}
 Rules:
 - Title: the main search phrase buyers type on Amazon, natural (not keyword-stuffed). Include "Coloring Book".
 - Subtitle: benefit + audience + count, e.g. "${pages} Relaxing Designs for Stress Relief".
 - Title + subtitle under ${MAX_TITLE_SUBTITLE} characters together.
-- No trademarked characters, brands, franchises or celebrity names anywhere.
+- No trademarked characters, brands, franchises or celebrity names anywhere — including page subjects: no recognizable copyrighted character may appear in any scene.
+- No medical or health claims anywhere (title, subtitle, description, keywords): never use "dementia", "Alzheimer", "therapy", "memory", "brain health", "healing" or similar promises. Sell the book as simple, large and relaxing, never as a treatment.
 - description: 120-200 words, simple HTML only (<b>, <i>, <br>, <ul><li>). Mention single-sided pages and the page size 8.5 x 11.
 - keywords: exactly ${KEYWORD_SLOTS} long-tail search phrases (<= ${MAX_KEYWORD_LEN} chars each) NOT repeating words from the title.
 - categories: 3 Amazon browse paths, e.g. "Books > Crafts, Hobbies & Home > Coloring Books for Grown-Ups > Animals".

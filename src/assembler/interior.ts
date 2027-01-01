@@ -2,20 +2,35 @@
  * Interior PDF: front matter, one illustration per recto with a blank verso
  * (single-sided), padded to KDP's even page count >= 24.
  */
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
+import sharp from "sharp";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { inToPt, padPageCount, type Size } from "../lib/kdp-specs.js";
 import { fitText, sanitize, wrapText } from "./text.js";
 
+export interface MeetCharacter {
+  name: string;
+  text: string;
+  /** Real photo of the character; printed in grayscale. Optional. */
+  photoFile?: string;
+}
+
 export type Slot =
   | { kind: "title" }
   | { kind: "copyright" }
+  | { kind: "meet-character"; meet: MeetCharacter }
   | { kind: "belongs-to" }
   | { kind: "art"; file: string }
   | { kind: "blank" };
 
-export function buildInteriorSequence(artFiles: string[], opts: { belongsTo: boolean; singleSided: boolean }): Slot[] {
+export function buildInteriorSequence(
+  artFiles: string[],
+  opts: { belongsTo: boolean; singleSided: boolean; meetCharacter?: MeetCharacter | undefined }
+): Slot[] {
   const slots: Slot[] = [{ kind: "title" }, { kind: "copyright" }];
+  // "Meet <character>" right after the copyright page, blank verso after it,
+  // so the first illustration still lands on a recto.
+  if (opts.meetCharacter) slots.push({ kind: "meet-character", meet: opts.meetCharacter }, { kind: "blank" });
   if (opts.belongsTo) slots.push({ kind: "belongs-to" }, { kind: "blank" });
   // Slots so far are an even count, so the first illustration lands on a recto.
   for (const file of artFiles) {
@@ -76,6 +91,33 @@ export async function renderInterior(slots: Slot[], pageIn: Size, info: Interior
         for (const line of wrapText(text, regular, 10, textWidth)) {
           page.drawText(line, { x: inToPt(0.75), y, size: 10, font: regular });
           y -= 13;
+        }
+        break;
+      }
+      case "meet-character": {
+        centered(page, sanitize(`Meet ${slot.meet.name}`), bold, 30, H * 0.86);
+        let y = H * 0.8;
+        const photo = slot.meet.photoFile;
+        if (photo && existsSync(photo)) {
+          // Real photo, grayscale for the B/W interior, centered in the top half.
+          const gray = await sharp(readFileSync(photo))
+            .rotate()
+            .grayscale()
+            .resize(1200, 1200, { fit: "inside" })
+            .png()
+            .toBuffer();
+          const img = await pdf.embedPng(gray);
+          const maxW = W - inToPt(2);
+          const maxH = H * 0.42;
+          const scale = Math.min(maxW / img.width, maxH / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          page.drawImage(img, { x: (W - w) / 2, y: y - h, width: w, height: h });
+          y -= h + 36;
+        }
+        for (const line of wrapText(slot.meet.text, regular, 14, textWidth)) {
+          centered(page, line, regular, 14, y);
+          y -= 20;
         }
         break;
       }

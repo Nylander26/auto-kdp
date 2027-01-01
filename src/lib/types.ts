@@ -32,6 +32,11 @@ export interface BookPlan {
   pages: PagePlan[];
 }
 
+export interface BookSeries {
+  name: string;
+  volume: number;
+}
+
 export interface BookMeta extends BookPlan {
   id: string;
   niche: string;
@@ -42,6 +47,13 @@ export interface BookMeta extends BookPlan {
   bleed: boolean;
   createdAt: string;
   cover?: { raw: string; prompt: string; createdAt: string };
+  /** Niche preset id (lib/presets.ts), when the book was planned from one. */
+  preset?: string;
+  /** Recurring character sheet id (lib/characters.ts), e.g. "gigi". */
+  character?: string;
+  series?: BookSeries;
+  /** Fixed list price from the preset; listing.json uses it instead of suggesting one. */
+  targetPriceUsd?: number;
 }
 
 export interface ValidationScores {
@@ -50,6 +62,8 @@ export interface ValidationScores {
   subjectFidelity: number; // depicts the planned subject, no anatomy glitches
   audienceFit: number;     // complexity matches the audience
   overall: number;
+  /** Only when the book has a recurring character: same character as the sheet. */
+  characterConsistency?: number;
 }
 
 export interface ValidationResult {

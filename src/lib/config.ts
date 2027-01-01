@@ -27,6 +27,9 @@ const schema = z.object({
       belongs_to_page: z.boolean().default(true),
       // Inner margin around the artwork (inches). >= KDP's minimum gutter for < 151 pages.
       margin_in: z.number().min(0.375).max(1.5).default(0.5),
+      // Optional real photo for the "Meet <character>" page (grayscale in the
+      // B/W interior). Empty = text-only page. CLI override: --character-photo.
+      meet_character_photo: z.string().default(""),
     })
     .default({}),
   validator: z

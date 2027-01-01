@@ -18,6 +18,8 @@ import { budgetReport, BudgetExceededError } from "../lib/budget.js";
 import { generatePage } from "../generator/page.js";
 import { frameCoverage } from "../postprocess/line-art.js";
 import { buildValidatorPrompt, frameCheck, inkCheck, normalizeValidation } from "./criteria.js";
+import { getCharacter } from "../lib/characters.js";
+import { getPreset } from "../lib/presets.js";
 import type { BookMeta, PageMeta, ValidationResult } from "../lib/types.js";
 
 export interface ValidationSummary {
@@ -36,7 +38,10 @@ export async function validatePage(book: BookMeta, page: PageMeta): Promise<Vali
   const raw = await analyzeImage<Parameters<typeof normalizeValidation>[0]>(
     jpeg.toString("base64"),
     "image/jpeg",
-    buildValidatorPrompt(page.subject, book.styleGuide, book.audience)
+    buildValidatorPrompt(page.subject, book.styleGuide, book.audience, {
+      character: getCharacter(book.character),
+      presetExtra: getPreset(book.preset)?.validatorExtra,
+    })
   );
   return normalizeValidation(raw, getConfig().validator.vision_model);
 }
