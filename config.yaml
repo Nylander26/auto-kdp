@@ -55,3 +55,11 @@ budget:
   cost_per_text_usd: 0.002
   cost_per_vision_usd: 0.01
   cost_per_apify_call_usd: 0.05
+
+# Presets (CLI, no config): --preset seniors-large-print-en --theme "Flowers and Gardens"
+#                            --preset kids-easter-en   (incluye personaje Gigi)
+# Ambos a 9.99 USD fijos. Serie: --series "Simple Joys — Large Print Coloring for Seniors" --volume N
+# Personaje: --character gigi ; foto real para la página "Meet Gigi":
+# book:
+#   meet_character_photo: "ruta/a/gigi.jpg"   # o --character-photo en assemble
+#   pages: 50                                  # opción de serie de mayores (preset ya lo fija)

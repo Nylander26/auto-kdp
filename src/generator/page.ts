@@ -6,6 +6,7 @@ import { interiorPageSize } from "../lib/kdp-specs.js";
 import { pageDir, pageId, writePage, bookDir, writeBook } from "../lib/book-store.js";
 import { toPrintPage, inkCoverage } from "../postprocess/line-art.js";
 import { buildCoverPrompt, buildPagePrompt } from "./prompts.js";
+import { getCharacter } from "../lib/characters.js";
 import type { BookMeta, PageMeta, PagePlan } from "../lib/types.js";
 
 export interface Regeneration {
@@ -22,7 +23,9 @@ export async function generatePage(book: BookMeta, plan: PagePlan, regen?: Regen
   const cfg = getConfig();
   const count = regen ? (regen.parent.regenerationCount ?? 0) + 1 : 0;
   const id = pageId(plan.index, count);
-  const prompt = buildPagePrompt(plan.subject, book.styleGuide, book.audience, regen?.hints ?? []);
+  const prompt = buildPagePrompt(plan.subject, book.styleGuide, book.audience, regen?.hints ?? [], {
+    character: getCharacter(book.character),
+  });
 
   const img = await generateImage(prompt, { aspectRatio: "3:4" });
   const raw = Buffer.from(img.base64, "base64");
@@ -56,7 +59,10 @@ export async function generatePage(book: BookMeta, plan: PagePlan, regen?: Regen
 
 /** Full-color cover art (front panel only). Stored on book.json; always reviewed by a human. */
 export async function generateCover(book: BookMeta): Promise<BookMeta> {
-  const prompt = buildCoverPrompt(book.coverConcept, book.styleGuide, book.audience);
+  const prompt = buildCoverPrompt(book.coverConcept, book.styleGuide, book.audience, {
+    character: getCharacter(book.character),
+    series: book.series,
+  });
   const img = await generateImage(prompt, { aspectRatio: "3:4" });
   const dir = join(bookDir(book.id), "cover");
   mkdirSync(dir, { recursive: true });

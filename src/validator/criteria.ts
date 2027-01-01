@@ -5,6 +5,7 @@
  */
 import { getConfig } from "../lib/config.js";
 import type { Audience, ValidationResult } from "../lib/types.js";
+import { characterPromptBlock, type CharacterSheet } from "../lib/characters.js";
 
 const WHO: Record<Audience, string> = {
   kids: "children aged 4-8",
@@ -18,28 +19,51 @@ const FIT: Record<Audience, string> = {
   "bold-easy": "thick lines and large simple shapes with few tiny details, yet grown-up and charming rather than babyish",
 };
 
-export function buildValidatorPrompt(subject: string, styleGuide: string, audience: Audience): string {
+export interface ValidatorPromptOpts {
+  character?: CharacterSheet | undefined;
+  /** Extra criteria from the niche preset (lib/presets.ts). */
+  presetExtra?: string | undefined;
+}
+
+export function buildValidatorPrompt(
+  subject: string,
+  styleGuide: string,
+  audience: Audience,
+  opts: ValidatorPromptOpts = {}
+): string {
   const v = getConfig().validator;
   const who = WHO[audience];
+  const seniorsBlock =
+    audience === "bold-easy"
+      ? `
+LARGE-PRINT / SENIORS HARD BLOCKERS (verdict "rejected", overall <= 4): fine detail of any kind (feather, fur or scale drawn strand by strand, repeated patterns, textures); colorable regions smaller than about 1 cm when printed; more than about 10 main regions; a busy or cluttered background. Score colorability and audienceFit against this standard. Regeneration suggestions must be concrete, e.g. "remove the feather detail, merge into 3 large shapes".
+`
+      : "";
+  const characterBlock = opts.character
+    ? `
+${characterPromptBlock(opts.character)}
+6. characterConsistency — is the dog recognizably the SAME character from the sheet (very small compact size, very large upright ears spread wide to the sides, silvery-white crown/fringe as one shape, golden face and legs, solid black saddle as one region, no collar unless configured)? HARD BLOCKER (verdict "rejected", overall <= 4) if it looks like a different dog or breed, if costume ears replace its own ears, or if the fur is drawn strand by strand. Name the failed trait in suggestedImprovements, e.g. "ears must be very large, upright and spread wide to the sides, not small or hanging flat".
+`
+    : "";
   return `
 You are the quality controller of a coloring-book publisher on Amazon KDP. You inspect one interior page (already converted to pure black and white) for a book aimed at ${who}.
 
 Planned subject: "${subject}"
 Book art direction: "${styleGuide}"
-
+${opts.presetExtra ? `\nPreset criteria: ${opts.presetExtra}\n` : ""}
 Score 1-10:
 1. lineQuality — crisp, continuous, consistent black outlines; no broken/sketchy lines, no blobs, no noise specks.
 2. colorability — shapes are CLOSED regions with enough room to color for ${who}; no large solid black areas, no hatching/stippling that leaves nothing to color, no tiny unusable fragments.
 3. subjectFidelity — clearly depicts the planned subject; anatomy is correct (extra/missing limbs, fingers, eyes = blocker); no melted or merged objects.
 4. audienceFit — complexity matches ${who} (${FIT[audience]}).
 5. overall — weighted judgement; cap at 5 if any score is <= 3.
-
-HARD BLOCKERS (verdict "rejected", overall <= 4): any text/letters/watermark; a page border/frame; anatomy errors; the artwork cut off at an edge; mostly empty page.
-
+${characterBlock}
+HARD BLOCKERS (verdict "rejected", overall <= 4): any text/letters/watermark; a page border/frame; anatomy errors; the artwork cut off at an edge; mostly empty page; a recognizable copyrighted character or brand logo.
+${seniorsBlock}
 Return strict JSON:
 {
   "verdict": "approved" | "borderline" | "rejected",
-  "scores": { "lineQuality": n, "colorability": n, "subjectFidelity": n, "audienceFit": n, "overall": n },
+  "scores": { "lineQuality": n, "colorability": n, "subjectFidelity": n, "audienceFit": n, "overall": n${opts.character ? ', "characterConsistency": n' : ""} },
   "reasons": { "strengths": [..1-3], "concerns": [..0-3], "blockers": [..0-4] },
   "suggestedImprovements": [2-4 concrete instructions for regenerating this page]
 }
@@ -54,14 +78,21 @@ type RawValidation = Partial<Omit<ValidationResult, "scores">> & { scores?: Part
 /** Coerces model output; the verdict is re-derived from overall + configured thresholds. */
 export function normalizeValidation(raw: RawValidation, modelName: string): ValidationResult {
   const cfg = getConfig().validator;
-  const scores = {
+  const scores: ValidationResult["scores"] = {
     lineQuality: clamp(raw.scores?.lineQuality),
     colorability: clamp(raw.scores?.colorability),
     subjectFidelity: clamp(raw.scores?.subjectFidelity),
     audienceFit: clamp(raw.scores?.audienceFit),
     overall: clamp(raw.scores?.overall),
+    ...(raw.scores?.characterConsistency !== undefined
+      ? { characterConsistency: clamp(raw.scores.characterConsistency) }
+      : {}),
   };
-  const blockers = raw.reasons?.blockers ?? [];
+  const blockers = [...(raw.reasons?.blockers ?? [])];
+  // A character that drifted off-sheet is a blocker even if the model forgot to list it.
+  if (scores.characterConsistency !== undefined && scores.characterConsistency <= 3) {
+    blockers.push("character does not match the character sheet (different-looking dog)");
+  }
   // A blocker the model listed always wins, even when its numbers were generous.
   if (blockers.length > 0) scores.overall = Math.min(scores.overall, cfg.borderline_threshold - 0.5);
 

@@ -2,7 +2,7 @@
  * Assembles the KDP upload package from approved pages + cover art:
  *   output/books/{id}/kdp/{interior.pdf, cover.pdf, listing.json}
  *
- * Uso: pnpm assemble [--book <id>] [--allow-short]
+ * Uso: pnpm assemble [--book <id>] [--allow-short] [--character-photo <ruta>]
  */
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
@@ -12,10 +12,14 @@ import { approvedPages, kdpDir, latestBookId, readBook } from "../lib/book-store
 import { markAssembled } from "../lib/db.js";
 import { interiorPageSize } from "../lib/kdp-specs.js";
 import { buildListing } from "../listing/index.js";
-import { buildInteriorSequence, renderInterior } from "./interior.js";
+import { buildInteriorSequence, renderInterior, type MeetCharacter } from "./interior.js";
+import { getCharacter } from "../lib/characters.js";
 import { renderCover } from "./cover.js";
 
-export async function assembleBook(bookId: string, opts: { allowShort?: boolean } = {}): Promise<string> {
+export async function assembleBook(
+  bookId: string,
+  opts: { allowShort?: boolean; characterPhoto?: string } = {}
+): Promise<string> {
   const cfg = getConfig();
   const book = readBook(bookId);
   const pages = approvedPages(bookId);
@@ -29,10 +33,16 @@ export async function assembleBook(bookId: string, opts: { allowShort?: boolean 
   }
   if (!book.cover) throw new Error("Falta la portada. Ejecuta: pnpm generate --regen-cover");
 
-  const slots = buildInteriorSequence(
-    pages.map((p) => p.files.print),
-    { belongsTo: book.audience === "kids" && cfg.book.belongs_to_page, singleSided: cfg.book.single_sided }
-  );
+  const character = getCharacter(book.character);
+  const photo = opts.characterPhoto ?? (cfg.book.meet_character_photo || undefined);
+  const meetCharacter: MeetCharacter | undefined = character
+    ? { name: character.name, text: character.meetText, ...(photo ? { photoFile: photo } : {}) }
+    : undefined;
+  const slots = buildInteriorSequence(pages.map((p) => p.files.print), {
+    belongsTo: book.audience === "kids" && cfg.book.belongs_to_page,
+    singleSided: cfg.book.single_sided,
+    meetCharacter,
+  });
   const info = { title: book.title, subtitle: book.subtitle, author: book.author, year: new Date().getFullYear() };
 
   const out = kdpDir(bookId);
@@ -57,7 +67,11 @@ export async function assembleBook(bookId: string, opts: { allowShort?: boolean 
 async function main() {
   const bookId = getFlag("book") ?? latestBookId();
   if (!bookId) throw new Error("No hay libros.");
-  await assembleBook(bookId, { allowShort: hasFlag("allow-short") });
+  const characterPhoto = getFlag("character-photo");
+  await assembleBook(bookId, {
+    allowShort: hasFlag("allow-short"),
+    ...(characterPhoto ? { characterPhoto } : {}),
+  });
   console.log(`\n  Siguiente paso: subir los PDFs en kdp.amazon.com siguiendo listing.json → checklist\n`);
 }
 
