@@ -155,6 +155,19 @@ gastar nada. No pongas la clave en el repo ni en un chat.
   llegado (adelanta la cola una semana). Con `preset`/`theme`/`volume`/
   `character` genera un libro ad-hoc de prueba **sin tocar la cola**
   (también gasta API).
+- **Prueba barata de tubería (recomendada antes de la primera semana)**:
+  Actions → «Generar libro KDP semanal» → Run workflow → `pages` = `5`
+  (preset/tema opcionales: sin ellos usa los del siguiente pendiente de la
+  cola como base). Genera solo 5 diseños + portada y deja el artefacto
+  descargable (`kdp-<fecha>-<id>-prueba-5-disenos`, con el resumen marcado
+  como PRUEBA) para comprobar que plan, generación, validación y ensamblado
+  funcionan sin pagar el libro completo. Coste estimado con
+  `config.yaml::budget`: 6 imágenes × 0,04 $ + 5 validaciones × 0,01 $ +
+  planificación ≈ **0,30 $** (cada regeneración suma ~0,05 $). Con `pages`
+  informado la ejecución es **siempre ad-hoc**: no marca ningún libro de la
+  cola ni commitea `queue/books.yaml`, la cola queda intacta y el lunes
+  programado genera el volumen completo de 50 diseños igual. `pages` debe
+  ser un entero entre 1 y 60; otro valor falla antes de gastar API.
 - **Pausar**: Actions → «Generar libro KDP semanal» → `···` → Disable
   workflow. Para reanudar, Enable workflow. Ojo: GitHub desactiva los
   schedules de repos públicos tras 60 días sin actividad; el commit semanal

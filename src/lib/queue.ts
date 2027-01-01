@@ -100,6 +100,57 @@ export function markGeneratedInFile(
   writeFileSync(path, doc.toString());
 }
 
+/**
+ * Parses the workflow_dispatch `pages` input (INPUT_PAGES env).
+ * Empty/undefined = no override (the preset decides). Anything else must be
+ * an integer between 1 and 60; invalid values throw before any API spend.
+ */
+export function parsePagesInput(raw: string | undefined): number | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  if (!/^\d+$/.test(value)) {
+    throw new Error(`pages debe ser un entero entre 1 y 60 (p. ej. 5 para una prueba), no "${raw}"`);
+  }
+  const pages = parseInt(value, 10);
+  if (pages < 1 || pages > 60) {
+    throw new Error(`pages debe ser un entero entre 1 y 60 (p. ej. 5 para una prueba), no "${raw}"`);
+  }
+  return pages;
+}
+
+export interface RunPlan {
+  entry: QueueEntry | undefined;
+  /** Ad-hoc run: never marks or commits the queue. */
+  adHoc: boolean;
+  /** Test run (pages override informed): ad-hoc by definition. */
+  testRun: boolean;
+  /** Whether a successful generation may mark the queue entry generated. */
+  markQueue: boolean;
+}
+
+/**
+ * Decides what a runner execution does.
+ *
+ * Safety rule: whenever `pages` is informed the run is ALWAYS an ad-hoc test
+ * run — it must never mark a queue entry generated nor commit
+ * queue/books.yaml, even when no preset override is given. In that case the
+ * next pending entry only lends its preset/theme/series as the test base and
+ * stays pending, so the scheduled run still generates the full book.
+ * A preset override is likewise ad-hoc. Only a plain queue run marks.
+ */
+export function planRun(
+  entries: QueueEntry[],
+  today: string,
+  manual: boolean,
+  override: QueueEntry | undefined,
+  pages: number | undefined
+): RunPlan {
+  const testRun = pages !== undefined;
+  const adHoc = testRun || override !== undefined;
+  const entry = override ?? selectNext(entries, today, manual || testRun);
+  return { entry, adHoc, testRun, markQueue: !adHoc };
+}
+
 /** Today's date (YYYY-MM-DD) in Europe/Madrid, whatever the runner's TZ is. */
 export function todayInMadrid(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {

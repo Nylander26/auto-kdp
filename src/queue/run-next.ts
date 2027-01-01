@@ -10,6 +10,11 @@
  * interpolation): INPUT_PRESET / INPUT_THEME / INPUT_VOLUME / INPUT_CHARACTER.
  * An override run is ad-hoc: it does not touch the queue.
  *
+ * INPUT_PAGES (e.g. 5) is a test run: it generates only that many designs
+ * (preset/theme borrowed from the next pending entry when no preset is
+ * given) and is ALWAYS ad-hoc — it never marks the queue nor commits
+ * queue/books.yaml, so the scheduled run still generates the full book.
+ *
  * Uso local: pnpm queue:run [--manual] [--today YYYY-MM-DD]
  *             [--queue queue/books.yaml] [--staging artifact-staging]
  */
@@ -19,7 +24,8 @@ import { getFlag, hasFlag, isMain, slugify } from "../lib/args.js";
 import {
   loadQueue,
   markGeneratedInFile,
-  selectNext,
+  parsePagesInput,
+  planRun,
   todayInMadrid,
   type QueueEntry,
 } from "../lib/queue.js";
@@ -27,6 +33,8 @@ import {
 interface RunSummary {
   queueId: string;
   adHoc: boolean;
+  testRun?: boolean;
+  requestedPages?: number;
   preset: string;
   theme?: string;
   volume?: number;
@@ -63,6 +71,9 @@ function summaryMarkdown(s: RunSummary): string {
     `# ${s.title ?? s.queueId}`,
     "",
     `- Cola: \`${s.queueId}\`${s.adHoc ? " (manual ad-hoc, la cola no se tocó)" : ""}`,
+    ...(s.testRun
+      ? [`- 🧪 PRUEBA con ${s.requestedPages} diseños: no es el libro completo ni se marcó la cola; la ejecución programada generará el libro entero.`]
+      : []),
     `- Preset: \`${s.preset}\`${s.theme ? ` · tema: ${s.theme}` : ""}${s.volume ? ` · volumen ${s.volume}` : ""}`,
     `- Generado: ${s.generatedAt}`,
   ];
@@ -90,15 +101,25 @@ function summaryMarkdown(s: RunSummary): string {
       );
     }
   }
-  lines.push(
-    "",
-    "## Siguiente paso (manual)",
-    "",
-    "1. Descarga el artefacto de esta ejecución y revisa las páginas (anatomía, texto escondido, detalle fino, personaje consistente).",
-    "2. Si hay dudosas: descomprime `book/` en `output/books/<book-id>/` en local, `pnpm review --book <book-id>` y luego `pnpm assemble --book <book-id>`.",
-    "3. Sube `interior.pdf` + `cover.pdf` a KDP a mano siguiendo `listing.json` (declarar contenido generado por IA). La Action no sube nada a KDP.",
-    ""
-  );
+  if (s.testRun) {
+    lines.push(
+      "",
+      "## Siguiente paso (prueba)",
+      "",
+      "Esto era solo una prueba de tubería: descarga el artefacto, comprueba que las páginas y la portada salen bien y no subas nada a KDP. La cola quedó intacta y la ejecución programada generará el libro completo.",
+      ""
+    );
+  } else {
+    lines.push(
+      "",
+      "## Siguiente paso (manual)",
+      "",
+      "1. Descarga el artefacto de esta ejecución y revisa las páginas (anatomía, texto escondido, detalle fino, personaje consistente).",
+      "2. Si hay dudosas: descomprime `book/` en `output/books/<book-id>/` en local, `pnpm review --book <book-id>` y luego `pnpm assemble --book <book-id>`.",
+      "3. Sube `interior.pdf` + `cover.pdf` a KDP a mano siguiendo `listing.json` (declarar contenido generado por IA). La Action no sube nada a KDP.",
+      ""
+    );
+  }
   return lines.join("\n");
 }
 
@@ -161,11 +182,16 @@ async function main(): Promise<void> {
   const today = getFlag("today") ?? todayInMadrid();
   const manual = hasFlag("manual") || process.env["GITHUB_EVENT_NAME"] === "workflow_dispatch";
 
+  // Validate pages before anything else: a bad value must fail without
+  // spending API or touching the queue.
+  const pages = parsePagesInput(process.env["INPUT_PAGES"]);
+
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { recursive: true });
 
   const override = adHocEntry();
-  const entry = override ?? selectNext(loadQueue(queuePath), today, manual);
+  const plan = planRun(loadQueue(queuePath), today, manual, override, pages);
+  const entry = plan.entry;
 
   if (!entry) {
     const msg = `📭 Cola KDP: ningún libro pendiente con fecha <= ${today}. Nada que generar (sin gasto de API).`;
@@ -177,14 +203,15 @@ async function main(): Promise<void> {
     return;
   }
 
-  const artifactName = `kdp-${today}-${entry.id}`;
+  const artifactName = `kdp-${today}-${entry.id}${plan.testRun ? `-prueba-${pages}-disenos` : ""}`;
   setOutput("has_book", "true");
   setOutput("artifact_name", artifactName);
   setOutput("queue_id", entry.id);
 
   const summary: RunSummary = {
     queueId: entry.id,
-    adHoc: Boolean(override),
+    adHoc: plan.adHoc,
+    ...(plan.testRun && pages !== undefined ? { testRun: true, requestedPages: pages } : {}),
     preset: entry.preset,
     ...(entry.theme ? { theme: entry.theme } : {}),
     ...(entry.volume ? { volume: entry.volume } : {}),
@@ -209,12 +236,17 @@ async function main(): Promise<void> {
     const { currentPageBySlot, listPages, readBook } = await import("../lib/book-store.js");
     const { budgetReport } = await import("../lib/budget.js");
 
-    console.log(`📚 Generando "${entry.id}" (${entry.preset}${entry.theme ? ` · ${entry.theme}` : ""})`);
+    console.log(
+      plan.testRun
+        ? `🧪 PRUEBA de ${pages} diseños sobre "${entry.id}" (${entry.preset}${entry.theme ? ` · ${entry.theme}` : ""}); la cola no se toca`
+        : `📚 Generando "${entry.id}" (${entry.preset}${entry.theme ? ` · ${entry.theme}` : ""})`
+    );
     const book = await planBook(entry.theme ?? entry.preset, {
       preset: entry.preset,
       ...(entry.theme ? { theme: entry.theme } : {}),
       ...(entry.character ? { character: entry.character } : {}),
       ...(entry.series && entry.volume ? { series: { name: entry.series, volume: entry.volume } } : {}),
+      ...(pages !== undefined ? { pages } : {}),
       force: true,
     });
     bookId = book.id;
@@ -261,7 +293,8 @@ async function main(): Promise<void> {
 
     // Generation+validation completed: mark the queue even if pages await
     // human review, otherwise next week would regenerate (and re-pay) it.
-    if (!override) {
+    // Ad-hoc and test runs (pages informed) never mark: plan.markQueue.
+    if (plan.markQueue) {
       markGeneratedInFile(queuePath, entry.id, summary.generatedAt, book.id, summary.assembled);
       console.log(`✅ Cola actualizada: ${entry.id} → generated (ensamblado: ${summary.assembled ? "sí" : "no, pendiente de revisión"})`);
     }
