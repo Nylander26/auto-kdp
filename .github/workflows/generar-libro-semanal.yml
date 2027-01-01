@@ -1,7 +1,4 @@
-# IMPORTANTE: este archivo debe vivir en .github/workflows/generar-libro-semanal.yml
-# Va en docs/ porque el token usado para abrir el PR no tiene scope 'workflow'.
-# Muévelo desde la web de GitHub (editar el archivo y cambiar la ruta) o concede
-# el scope workflow y pushea el cambio de ruta. Sin ese movimiento no hay Action.
+# Este archivo vive en .github/workflows/ (única ruta que GitHub ejecuta).
 
 name: Generar libro KDP semanal
 
@@ -14,6 +11,11 @@ name: Generar libro KDP semanal
 # Requiere el secret GEMINI_API_KEY (Settings → Secrets and variables →
 # Actions). Sin secret, la ejecución falla en rojo sin gastar nada.
 # Para pausar: Actions → este workflow → "···" → Disable workflow.
+#
+# Prueba manual barata: Run workflow con pages=5 genera solo 5 diseños
+# (preset/tema del siguiente pendiente si no se informan) y es SIEMPRE
+# ad-hoc: no marca ningún libro de la cola ni commitea queue/books.yaml,
+# así que el lunes programado genera el libro completo igual.
 
 "on":
   schedule:
@@ -37,6 +39,11 @@ name: Generar libro KDP semanal
         default: ""
       character:
         description: "Personaje ad-hoc, p. ej. gigi"
+        required: false
+        type: string
+        default: ""
+      pages:
+        description: "Nº de diseños ad-hoc para prueba, p. ej. 5 (vacío = los del preset; con pages NO se toca la cola)"
         required: false
         type: string
         default: ""
@@ -87,6 +94,7 @@ jobs:
           INPUT_THEME: ${{ inputs.theme }}
           INPUT_VOLUME: ${{ inputs.volume }}
           INPUT_CHARACTER: ${{ inputs.character }}
+          INPUT_PAGES: ${{ inputs.pages }}
         run: pnpm queue:run
 
       - name: Subir artefacto para revisión

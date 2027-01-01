@@ -6,7 +6,9 @@ import {
   loadQueue,
   markGenerated,
   markGeneratedInFile,
+  parsePagesInput,
   parseQueue,
+  planRun,
   selectNext,
   todayInMadrid,
   type QueueEntry,
@@ -120,5 +122,54 @@ describe("todayInMadrid", () => {
     expect(todayInMadrid(new Date("2027-01-03T23:30:00Z"))).toBe("2027-01-04");
     // Summer: 2027-07-01 22:30 UTC is 2027-07-02 00:30 in Madrid (CEST).
     expect(todayInMadrid(new Date("2027-07-01T22:30:00Z"))).toBe("2027-07-02");
+  });
+});
+
+describe("pages test-run input", () => {
+  it("empty means no override; valid integers pass", () => {
+    expect(parsePagesInput(undefined)).toBeUndefined();
+    expect(parsePagesInput("")).toBeUndefined();
+    expect(parsePagesInput("   ")).toBeUndefined();
+    expect(parsePagesInput("5")).toBe(5);
+    expect(parsePagesInput(" 5 ")).toBe(5);
+    expect(parsePagesInput("1")).toBe(1);
+    expect(parsePagesInput("60")).toBe(60);
+  });
+
+  it("rejects non-integers and out-of-range values before any spend", () => {
+    for (const bad of ["abc", "5.5", "-3", "0", "61", "5 diseños", "1e2"]) {
+      expect(() => parsePagesInput(bad), bad).toThrow(/entre 1 y 60/);
+    }
+  });
+
+  it("with pages and no preset, borrows the next pending but never marks the queue", () => {
+    const queue = [entry({ id: "vol-1", target_date: "2027-01-04" }), entry({ id: "vol-2", target_date: "2027-01-11" })];
+    // Even before vol-1's date and on a scheduled-style call, the test base
+    // is the next pending and the queue stays untouched.
+    const plan = planRun(queue, "2027-01-01", false, undefined, 5);
+    expect(plan.entry?.id).toBe("vol-1");
+    expect(plan.testRun).toBe(true);
+    expect(plan.adHoc).toBe(true);
+    expect(plan.markQueue).toBe(false);
+    expect(queue.every((e) => e.status === "pending")).toBe(true);
+  });
+
+  it("with pages and a preset override it is still a test run that never marks", () => {
+    const override = entry({ id: "manual-x", preset: "kids-easter-en" });
+    const plan = planRun([entry({ id: "vol-1" })], "2027-01-01", true, override, 5);
+    expect(plan.entry?.id).toBe("manual-x");
+    expect(plan.testRun).toBe(true);
+    expect(plan.markQueue).toBe(false);
+  });
+
+  it("without pages: plain queue run marks, preset override does not", () => {
+    const queue = [entry({ id: "vol-1", target_date: "2027-01-04" })];
+    const scheduled = planRun(queue, "2027-01-04", false, undefined, undefined);
+    expect(scheduled).toMatchObject({ testRun: false, adHoc: false, markQueue: true });
+    expect(scheduled.entry?.id).toBe("vol-1");
+
+    const override = entry({ id: "manual-x" });
+    const adHoc = planRun(queue, "2027-01-04", true, override, undefined);
+    expect(adHoc).toMatchObject({ testRun: false, adHoc: true, markQueue: false });
   });
 });
