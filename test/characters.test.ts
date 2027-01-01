@@ -9,11 +9,13 @@ import { getPreset, renderPreset } from "../src/lib/presets.js";
 const gigi = getCharacter("gigi")!;
 
 describe("character sheet", () => {
-  it("Gigi has photo-closed traits and only minor open TODOs (optional collar/tail)", () => {
+  it("Gigi has photo-closed traits, confirmed short tail, and only minor open TODOs", () => {
     expect(gigi.fixedTraits.length).toBeGreaterThan(3);
     expect(gigi.forbidden.length).toBeGreaterThan(3);
+    expect(gigi.fixedTraits.join(" ")).toMatch(/very short, almost nonexistent tail/);
+    expect(gigi.forbidden.join(" ")).toMatch(/long, curled or otherwise clearly visible tail/);
     expect(gigi.todos.join(" ")).toMatch(/collar/i);
-    expect(gigi.todos.join(" ")).toMatch(/tail/i);
+    expect(gigi.todos.join(" ")).not.toMatch(/tail/i);
     expect(Object.keys(CHARACTERS)).toContain("gigi");
     expect(() => getCharacter("nope")).toThrow();
   });
@@ -23,6 +25,7 @@ describe("character sheet", () => {
     expect(withGigi).toMatch(/SAME character on every page/);
     expect(withGigi).toMatch(/very large ears held upright and spread wide/);
     expect(withGigi).toMatch(/silvery-white crown/);
+    expect(withGigi).toMatch(/very short, almost nonexistent tail/);
     expect(withGigi).toMatch(/copyrighted characters/);
     const generic = buildPagePrompt("a garden", "g", "bold-easy");
     expect(generic).not.toMatch(/Gigi/);

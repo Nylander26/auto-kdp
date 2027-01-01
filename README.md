@@ -76,11 +76,12 @@ La ficha se cerró el 2027-01-01 con fotos reales de Gigi (de pie, perfil y
 primer plano): orejas muy grandes erguidas y abiertas a los lados —su rasgo
 más distintivo—, coronilla plateada con flequillo despeinado, cara y patas
 doradas, lomo negro sólido y sin collar (no lleva en ninguna foto; un collar
-de marca sería opcional y configurable). Solo queda por confirmar la cola,
-que no se distingue entre el pelo del lomo. Las fotos NO se suben a este
-repo público: la ruta de la foto de «Meet Gigi» va en config local. La
-llamada de imagen actual es solo texto, así que la consistencia depende de
-la ficha + el validador, no de imagen de referencia.
+de marca sería opcional y configurable) y cola muy corta, casi inexistente
+(confirmado por Wolfgang el 2027-01-01: parece que no tuviese; en las
+ilustraciones no debe salir cola larga ni enroscada visible). Las fotos NO
+se suben a este repo público: la ruta de la foto de «Meet Gigi» va en
+config local. La llamada de imagen actual es solo texto, así que la
+consistencia depende de la ficha + el validador, no de imagen de referencia.
 
 Guardrails en todos los prompts: nada de marcas/personajes con copyright y
 nada de claims médicos (dementia/Alzheimer/therapy/memory/brain health) en

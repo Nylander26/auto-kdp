@@ -44,6 +44,7 @@ export const CHARACTERS: Record<string, CharacterSheet> = {
       "golden-tan face and muzzle, big round dark eyes, small black nose, short muzzle",
       "solid black saddle/back drawn as ONE large colorable shape",
       "golden-tan legs with long hair",
+      "very short, almost nonexistent tail, barely visible among the long back hair (confirmed by Wolfgang 2027-01-01: it looks as if Gigi has no tail)",
       "fur rendered as 2-3 large shapes, never strand by strand",
     ],
     accessories: [
@@ -53,16 +54,15 @@ export const CHARACTERS: Record<string, CharacterSheet> = {
       "no collar or bow by default (none in the reference photos); optional configurable accessory only if Wolfgang picks a fixed brand collar/bow",
     ],
     proportions:
-      "head large relative to the body (puppy proportions), ears almost as wide as the head, short legs, compact body; " +
-      // TODO(Wolfgang): tail is not clearly visible in the photos (short/hidden
-      // in the back hair). Default until confirmed:
-      "short tail barely visible among the long back hair (TODO: confirm tail carriage)",
+      "head large relative to the body (puppy proportions), ears almost as wide as the head, short legs, compact body, " +
+      "very short almost nonexistent tail barely visible among the long back hair",
     forbidden: [
       "a different breed or size (no medium/large dog, no cat-like ears)",
       "small, flat or hanging ears replacing the very large upright ears spread wide to the sides",
       "short coat, curly coat, spots or patches not in this sheet",
       "human hands or feet, or clothes covering the whole body",
       "costume ears (e.g. Easter bunny ears) hiding or replacing Gigi's own ears",
+      "a long, curled or otherwise clearly visible tail (Gigi's tail is very short, almost nonexistent)",
       "fur drawn strand by strand or other fine detail",
     ],
     meetText:
@@ -71,7 +71,6 @@ export const CHARACTERS: Record<string, CharacterSheet> = {
       "exploring the garden and waiting by the front door. Happy coloring!",
     todos: [
       "Optional: choose a fixed brand collar/bow if wanted (none in the reference photos; default is no collar)",
-      "Confirm tail carriage (not clearly visible in the photos; default short, barely visible)",
       "Sex/pronouns unconfirmed: book texts use the name Gigi, no pronouns",
     ],
   },
