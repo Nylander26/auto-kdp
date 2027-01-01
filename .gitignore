@@ -14,3 +14,6 @@ output/
 # Claude
 .claude/settings.local.json
 .claude/notes/
+
+# Artefacto de revisión de la Action semanal (se sube a GitHub, no al repo)
+artifact-staging/

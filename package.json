@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build": "tsc"
+    "build": "tsc",
+    "queue:run": "tsx src/queue/run-next.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.0",

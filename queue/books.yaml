@@ -1,0 +1,82 @@
+# Cola de generación semanal (GitHub Action .github/workflows/generar-libro-semanal.yml).
+#
+# La Action genera UN libro por ejecución: en la pasada programada, el primer
+# "pending" cuya target_date ya llegó; en workflow_dispatch sin inputs, el
+# primer "pending" aunque su fecha no haya llegado (adelanta la cola).
+# Al terminar marca status: generated + generated_at + book_id y commitea
+# SOLO este archivo. Los PDFs/páginas van como artefacto de la Action, nunca
+# al repo. La subida a KDP sigue siendo manual tras revisión humana.
+#
+# Orden: serie "Simple Joys" (mayores EN, 1/semana) con el libro de Pascua
+# insertado el 2027-01-25 para poder revisarlo y enviarlo a KDP la semana del
+# 2027-02-01 (Pascua 2027 = 28 de marzo). Por eso los volúmenes 4-8 se
+# generan una semana más tarde que en el plan original. Generar no es
+# publicar: el límite KDP de 2 títulos/formato/semana se cuenta al enviar.
+#
+# Para añadir un libro: copia un bloque, id único, status: pending y una
+# target_date (lunes). Para reintentar uno generado: vuelve a pending y
+# borra generated_at/book_id/assembled (ojo: regenerar gasta API otra vez).
+books:
+  - id: simple-joys-vol-1-flowers-and-gardens
+    preset: seniors-large-print-en
+    theme: "Flowers and Gardens"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 1
+    target_date: "2027-01-04"
+    status: pending
+  - id: simple-joys-vol-2-gigi-the-yorkie
+    preset: seniors-large-print-en
+    theme: "Gigi the Yorkie"
+    character: gigi
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 2
+    target_date: "2027-01-11"
+    status: pending
+  - id: simple-joys-vol-3-gentle-animals
+    preset: seniors-large-print-en
+    theme: "Gentle Animals"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 3
+    target_date: "2027-01-18"
+    status: pending
+  - id: easter-gigi-kids
+    preset: kids-easter-en
+    theme: "Easter"
+    character: gigi
+    target_date: "2027-01-25"
+    status: pending
+  - id: simple-joys-vol-4-country-life
+    preset: seniors-large-print-en
+    theme: "Country Life and Small Towns"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 4
+    target_date: "2027-02-01"
+    status: pending
+  - id: simple-joys-vol-5-peaceful-nature
+    preset: seniors-large-print-en
+    theme: "Peaceful Nature Scenes"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 5
+    target_date: "2027-02-08"
+    status: pending
+  - id: simple-joys-vol-6-cozy-kitchen
+    preset: seniors-large-print-en
+    theme: "Cozy Kitchen and Home"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 6
+    target_date: "2027-02-15"
+    status: pending
+  - id: simple-joys-vol-7-birds-and-butterflies
+    preset: seniors-large-print-en
+    theme: "Birds and Butterflies"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 7
+    target_date: "2027-02-22"
+    status: pending
+  - id: simple-joys-vol-8-four-seasons
+    preset: seniors-large-print-en
+    theme: "Four Seasons"
+    series: "Simple Joys — Large Print Coloring for Seniors"
+    volume: 8
+    target_date: "2027-03-01"
+    status: pending

@@ -1,0 +1,115 @@
+# IMPORTANTE: este archivo debe vivir en .github/workflows/generar-libro-semanal.yml
+# Va en docs/ porque el token usado para abrir el PR no tiene scope 'workflow'.
+# Muévelo desde la web de GitHub (editar el archivo y cambiar la ruta) o concede
+# el scope workflow y pushea el cambio de ruta. Sin ese movimiento no hay Action.
+
+name: Generar libro KDP semanal
+
+# Genera UN libro por semana desde queue/books.yaml y deja el paquete como
+# artefacto para revisión humana. NO sube nada a KDP (Amazon bloquea agentes
+# de IA y la publicación sigue siendo manual tras revisar las páginas).
+#
+# Cron en UTC: lunes 07:00 UTC = 08:00 en Madrid en invierno (CET) y 09:00
+# en verano (CEST). GitHub puede retrasar los schedules en horas punta.
+# Requiere el secret GEMINI_API_KEY (Settings → Secrets and variables →
+# Actions). Sin secret, la ejecución falla en rojo sin gastar nada.
+# Para pausar: Actions → este workflow → "···" → Disable workflow.
+
+"on":
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      preset:
+        description: "Preset ad-hoc (vacío = siguiente de la cola; ad-hoc NO toca la cola)"
+        required: false
+        type: string
+        default: ""
+      theme:
+        description: "Tema ad-hoc, p. ej. Flowers and Gardens"
+        required: false
+        type: string
+        default: ""
+      volume:
+        description: "Volumen de serie ad-hoc (solo con preset de mayores)"
+        required: false
+        type: string
+        default: ""
+      character:
+        description: "Personaje ad-hoc, p. ej. gigi"
+        required: false
+        type: string
+        default: ""
+
+# Solo lo necesario: commitear el estado de la cola. Sin issues ni PRs.
+permissions:
+  contents: write
+
+# Nunca dos generaciones a la vez (gastarían API y pisarían la cola).
+concurrency:
+  group: generar-libro-kdp
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    # 50 páginas secuenciales + validación + regeneraciones puede tardar.
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.29.3
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      # Antes de gastar un céntimo de API: que el código compile y pase tests.
+      - name: Typecheck y tests
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      - name: Generar siguiente libro de la cola
+        id: generar
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_PRESET: ${{ inputs.preset }}
+          INPUT_THEME: ${{ inputs.theme }}
+          INPUT_VOLUME: ${{ inputs.volume }}
+          INPUT_CHARACTER: ${{ inputs.character }}
+        run: pnpm queue:run
+
+      - name: Subir artefacto para revisión
+        if: always() && steps.generar.outputs.has_book == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.generar.outputs.artifact_name }}
+          path: artifact-staging/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # Solo el estado de la cola vuelve al repo; PDFs e imágenes, nunca.
+      # always(): si el libro se generó pero el ensamblado falló, el estado
+      # debe quedar commiteado para no regenerar (y re-pagar) el libro.
+      - name: Commitear estado de la cola
+        if: always()
+        run: |
+          if git diff --quiet -- queue/books.yaml; then
+            echo "Cola sin cambios: nada que commitear."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add queue/books.yaml
+          git commit -m "chore(kdp): marcar libro generado en la cola semanal"
+          git push origin "HEAD:${{ github.ref_name }}"
