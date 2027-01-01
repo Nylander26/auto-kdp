@@ -46,7 +46,7 @@ export function buildCoverPrompt(
   return `
 Full-color illustration for the front cover of a ${COVER_AUDIENCE[audience]} coloring book, portrait orientation.
 Concept: ${coverConcept}.
-${opts.character ? characterPromptBlock(opts.character) + "\nThe cover must show this exact character, large and recognizable at thumbnail size; any seasonal accessory goes on top without hiding its own ears or collar.\n" : ""}Style: same characters and look as the interior (${styleGuide}), but fully colored with a vibrant, appealing palette, as if a colorist finished one of the pages.
+${opts.character ? characterPromptBlock(opts.character) + "\nThe cover must show this exact character, large and recognizable at thumbnail size; any seasonal accessory goes on top without hiding its own very large upright ears.\n" : ""}Style: same characters and look as the interior (${styleGuide}), but fully colored with a vibrant, appealing palette, as if a colorist finished one of the pages.
 Keep the top 25% of the image calm and uncluttered (a title will be placed there).${opts.series ? `\nThis is volume ${opts.series.volume} of the series "${opts.series.name}": use the same calm top title band and the same warm, consistent palette as the other volumes so the series page looks like one collection.` : ""}
 No recognizable copyrighted characters, no brand logos.
 Full bleed: the painting runs off all four edges — NO border, frame, rounded corners or white margin.

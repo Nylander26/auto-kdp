@@ -72,10 +72,15 @@ El ensamblador añade la página «Meet Gigi» tras el copyright; la foto real
 (en grises) se pasa con `--character-photo <ruta>` o
 `book.meet_character_photo` en `config.yaml`.
 
-Huecos por cerrar antes de generar un libro entero con Gigi (marcados TODO
-en la ficha): color/tipo de collar o lazo, cómo lleva la cola y una foto
-buena de pie y de frente. La llamada de imagen actual es solo texto, así que
-la consistencia depende de la ficha + el validador, no de imagen de referencia.
+La ficha se cerró el 2027-01-01 con fotos reales de Gigi (de pie, perfil y
+primer plano): orejas muy grandes erguidas y abiertas a los lados —su rasgo
+más distintivo—, coronilla plateada con flequillo despeinado, cara y patas
+doradas, lomo negro sólido y sin collar (no lleva en ninguna foto; un collar
+de marca sería opcional y configurable). Solo queda por confirmar la cola,
+que no se distingue entre el pelo del lomo. Las fotos NO se suben a este
+repo público: la ruta de la foto de «Meet Gigi» va en config local. La
+llamada de imagen actual es solo texto, así que la consistencia depende de
+la ficha + el validador, no de imagen de referencia.
 
 Guardrails en todos los prompts: nada de marcas/personajes con copyright y
 nada de claims médicos (dementia/Alzheimer/therapy/memory/brain health) en

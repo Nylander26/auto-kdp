@@ -42,7 +42,7 @@ LARGE-PRINT / SENIORS HARD BLOCKERS (verdict "rejected", overall <= 4): fine det
   const characterBlock = opts.character
     ? `
 ${characterPromptBlock(opts.character)}
-6. characterConsistency — is the dog recognizably the SAME character from the sheet (very small size, large ears flopped to the sides, long fringe as one shape, dark saddle as one region, same collar)? HARD BLOCKER (verdict "rejected", overall <= 4) if it looks like a different dog or breed, if costume ears replace its own ears, or if the fur is drawn strand by strand. Name the failed trait in suggestedImprovements, e.g. "ears must flop to the sides, not stand up".
+6. characterConsistency — is the dog recognizably the SAME character from the sheet (very small compact size, very large upright ears spread wide to the sides, silvery-white crown/fringe as one shape, golden face and legs, solid black saddle as one region, no collar unless configured)? HARD BLOCKER (verdict "rejected", overall <= 4) if it looks like a different dog or breed, if costume ears replace its own ears, or if the fur is drawn strand by strand. Name the failed trait in suggestedImprovements, e.g. "ears must be very large, upright and spread wide to the sides, not small or hanging flat".
 `
     : "";
   return `
