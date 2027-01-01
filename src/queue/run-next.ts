@@ -158,8 +158,8 @@ function stageBook(staging: string, bookId: string): void {
   }
   const kdpSrc = join(src, "kdp");
   if (existsSync(kdpSrc)) {
-    cpSync(kdpSrc, join(dst, "kdp"), { recursive: true });
-    // Also at the artifact root, so the upload package is one click away.
+    // Only at the artifact root: a second copy under book/ doubled the download
+    // and left it unclear which PDF to upload.
     for (const file of ["interior.pdf", "cover.pdf", "listing.json"]) {
       const from = join(kdpSrc, file);
       if (existsSync(from)) cpSync(from, join(staging, file));
